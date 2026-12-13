@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>はだかの王様シューティング｜クリアでUdemy講座の無料クーポン</title>
+<title>はだかの王様シューティング｜NAWOMIDOUゲーム館</title>
 <style>
   body { margin:0; background:#10222e; color:#eef6f3; font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif; text-align:center; }
   h1 { font-size:20px; margin:12px 0 4px; }
@@ -25,28 +25,23 @@
 <h1>♨ はだかの王様シューティング</h1>
 <p class="howto">サウナ施設を登る縦スクロールシューティング。矢印キー／WASD／ドラッグで移動、ショットは自動連射です。<br>
 従業員を「ととのえて」進み、最上階の王様を倒せばクリア！　名物スパゲティで武器が強化されます。<br>
-<b>クリアすると、Udemy講座『Museではじめる絵本出版入門』（定価12,800円）の無料クーポンがもらえます。</b></p>
+<b>絵本『はだかの国の王様』の世界を舞台にした、NAWOMIDOUゲーム館の特別編です。</b></p>
 <div class="soundbar"><button id="muteBtn" type="button">♪ BGM：ON</button></div>
 <canvas id="game" width="540" height="720"></canvas>
 <div id="clearPanel">
   <h2>🎉 出版！ クリアおめでとうございます</h2>
   <p id="clearScore"></p>
-  <p>特典：Udemy講座『Museではじめる絵本出版入門』（定価12,800円）の無料クーポン</p>
-  <p id="couponArea"></p>
   <p>
     <a class="btn sub" id="shareLink" href="#" target="_blank" rel="noopener">Xで「クリアした」と投稿する</a>
     <a class="btn sub" href="https://www.amazon.co.jp/dp/B0HR3ZWZ1G" target="_blank" rel="noopener">絵本『はだかの国の王様』を見る</a>
     <button class="btn sub" id="againBtn" type="button">もう一度遊ぶ</button>
   </p>
 </div>
-<p class="note">NAWOMIDOUゲーム館 特別編｜絵本『はだかの国の王様』× Udemy講座ローンチ</p>
+<p class="note">NAWOMIDOUゲーム館 特別編｜絵本『はだかの国の王様』</p>
 <script>
 "use strict";
-// ===== クーポン・リンク設定（ローンチ開始時にここを書き換える） =====
-const COUPON_URL = "https://www.udemy.com/course/muse-fxa/?couponCode=70928A20EEA70BC3A136";
-const COURSE_URL = "https://www.udemy.com/course/muse-fxa";
 const GAME_URL = "https://nawomidou1.github.io/nawomidou-games/king.html"; // 公開先のゲームページ（X投稿に付けるURL）
-const SHARE_TEXT = "『はだかの王様シューティング』をクリアしました！ Udemy講座の無料クーポンをゲット。 #ブラウザゲーム #NAWOMIDOU";
+const SHARE_TEXT = "『はだかの王様シューティング』をクリアしました！ #ブラウザゲーム #NAWOMIDOU";
 // ===================================================================
 
 const canvas = document.getElementById("game");
@@ -293,18 +288,6 @@ function onClear() {
     clearShown = true;
     const panel = document.getElementById("clearPanel");
     document.getElementById("clearScore").textContent = "スコア " + score + "（ハイスコア " + hiScore + "）";
-    const area = document.getElementById("couponArea");
-    area.innerHTML = "";
-    if (COUPON_URL) {
-      const a = document.createElement("a");
-      a.className = "btn"; a.href = COUPON_URL; a.target = "_blank"; a.rel = "noopener";
-      a.textContent = "無料クーポンを受け取る";
-      area.appendChild(a);
-    } else {
-      const s = document.createElement("span");
-      s.className = "pending"; s.textContent = "クーポンはローンチ開始時にここに出ます";
-      area.appendChild(s);
-    }
     const share = document.getElementById("shareLink");
     let href = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(SHARE_TEXT);
     if (GAME_URL) href += "&url=" + encodeURIComponent(GAME_URL);
@@ -624,9 +607,7 @@ function draw() {
     ctx.fillText("従業員をととのえると、時々 名物スパゲティ を落とす", W / 2, 296);
     ctx.fillText("スパゲティで武器強化（最大Lv3）／ライフ回復", W / 2, 320);
     ctx.fillStyle = "#fff9c4"; ctx.font = "bold 15px sans-serif";
-    ctx.fillText("クリアすると、Udemy講座", W / 2, 378);
-    ctx.fillText("『Museではじめる絵本出版入門』（定価12,800円）の", W / 2, 404);
-    ctx.fillText("無料クーポンがもらえます", W / 2, 430);
+    ctx.fillText("絵本『はだかの国の王様』の世界へ", W / 2, 404);
     ctx.fillStyle = "#ffe082"; ctx.font = "bold 20px sans-serif";
     ctx.fillText("クリック／スペースでスタート", W / 2, 500);
     ctx.fillStyle = "#b9d2cf"; ctx.font = "13px sans-serif";
