@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>迷宮の王 B1F｜NAWOMIDOUゲーム館</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#050816;color:#d7ffe0;font-family:sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:12px}
+.box{border:2px solid #3f6b4f;background:#0a1024;padding:10px;margin-bottom:10px}
+h1{font-size:22px;margin:0 0 6px;color:#8dff9a;letter-spacing:2px}
+.muted{color:#9fb7a8}.enemy{color:#ff9a9a;font-weight:bold;font-size:18px}
+canvas{width:100%;height:auto;display:block;background:#02040c;border:1px solid #24304d}
+.map{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-width:320px;margin:0 auto}
+.cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:#02040c;border:1px solid #24304d;color:#7ee787;font-weight:bold}
+.cell.player{background:#1d5c2e;color:#fff}.cell.boss{color:#ff6b6b}.cell.treasure{color:#ffd166}
+.log{height:150px;overflow:auto;line-height:1.55}.log div{margin-bottom:3px}
+.buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+button{background:#12233d;color:#d7ffe0;border:2px solid #3f6b4f;padding:12px 6px;font-size:16px;font-weight:bold;cursor:pointer;border-radius:6px}
+button:hover{background:#1d3a5f}
+.party{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{border:1px solid #3f6b4f;background:#07101f;padding:8px;line-height:1.5}
+.hp{color:#8dff9a}.mp{color:#8ecbff}.dead{color:#ff6b6b}
+.bar{height:8px;background:#1a2438;margin:3px 0}.bar i{display:block;height:100%;background:#4ade80}
+.bar.mpbar i{background:#60a5fa}
+.small{font-size:12px;color:#9fb7a8;text-align:center}
+a{color:#8ecbff}
+@media(max-width:560px){.party{grid-template-columns:1fr 1fr}.buttons{grid-template-columns:1fr 1fr}h1{font-size:19px}}
+</style></head><body><div class="wrap" id="app">読み込み中…</div>
+<script>
+'use strict';
+var START_X=2,START_Y=7,ENCOUNTER_RATE=0.25,TOWN_COST=30;
+var GRID=['########','#..#T#B#','#.##.#D#','#....#.#','##.#.#T#','#..#...#','#S.#.#.#','########'];
+var TERRAIN={'#':'壁','.':'通路','D':'扉','T':'宝箱','S':'階段','B':'ボス'};
+var MONSTERS={
+ 'コボルド':{name:'コボルド',hp:24,atk:7,exp:20,gold:15},
+ 'スケルトン':{name:'スケルトン',hp:36,atk:9,exp:35,gold:25},
+ 'オーク':{name:'オーク',hp:52,atk:11,exp:55,gold:40},
+ 'ミミック':{name:'ミミック',hp:44,atk:12,exp:80,gold:120},
+ '迷宮の王':{name:'迷宮の王',hp:90,atk:13,exp:200,gold:300}
+};
+function initialParty(){return [
+ {name:'シィカ',job:'デリヘル',role:'front',lv:1,hp:24,maxHp:24,mp:0,maxMp:0,atk:9,ac:4,exp:0,status:'正常'},
+ {name:'ワカハ',job:'大学生リフレクソロジスト',role:'healer',lv:1,hp:16,maxHp:16,mp:6,maxMp:6,atk:5,ac:6,exp:0,status:'正常'},
+ {name:'サキ',job:'絶頂魔術師',role:'mage',lv:1,hp:12,maxHp:12,mp:8,maxMp:8,atk:4,ac:8,exp:0,status:'正常'},
+ {name:'フィオナ',job:'ファッションヘルス',role:'thief',lv:1,hp:15,maxHp:15,mp:0,maxMp:0,atk:7,ac:5,exp:0,status:'正常'}
+];}
+function descriptionFor(t,x,y){
+ if(t==='壁')return'冷たい石壁だ。';
+ if(t==='扉')return'重い鉄の扉が閉ざされている。';
+ if(t==='宝箱')return'古い宝箱が置かれている。';
+ if(t==='階段')return'入口の階段がある。町の明かりがかすかに見える。';
+ if(t==='ボス')return'玉座に迷宮の王が座っている。';
+ var texts=['冷たい空気が流れている…','石畳に水がしたたっている。','遠くで何かが動く音がした。','壁に古い文字が刻まれている。','カビと鉄のにおいがする。'];
+ return texts[(x*3+y*5)%texts.length];
+}
+var G=null;
+function resetGame(){
+ var cells={};
+ for(var y=1;y<=8;y++)for(var x=1;x<=8;x++){
+   var t=TERRAIN[GRID[y-1].charAt(x-1)];
+   cells[x+','+y]={x:x,y:y,terrain:t,description:descriptionFor(t,x,y),
+     explored:(x===START_X&&y===START_Y)||(x===START_X&&y===START_Y-1)};
+ }
+ G={cells:cells,party:initialParty(),state:{x:START_X,y:START_Y,dir:'北',battle:false,enemyName:'',enemyHp:0,
+   gold:100,potions:3,floor:'B1F',bossDefeated:false,prevX:START_X,prevY:START_Y,turns:0,
+   log:['入口の階段を降りた。迷宮の王を倒そう。','冷たい空気が流れている…']}};
+ save();return G;
+}
+function save(){try{localStorage.setItem('meikyuNoOhSave',JSON.stringify(G));}catch(e){}}
+function load(){
+ try{var s=localStorage.getItem('meikyuNoOhSave');if(s){G=JSON.parse(s);if(G&&G.cells&&G.party)return G;}}catch(e){}
+ return resetGame();
+}
+function addLog(m){G.state.log.unshift(m);G.state.log=G.state.log.slice(0,12);}
+function frontPos(x,y,dir){if(dir==='北')return{x:x,y:y-1};if(dir==='東')return{x:x+1,y:y};if(dir==='南')return{x:x,y:y+1};return{x:x-1,y:y};}
+function turnDir(dir,d){var a=['北','東','南','西'];return a[(a.indexOf(dir)+d+4)%4];}
+function cellAt(x,y){return G.cells[x+','+y];}
+function frontText(){var s=G.state,f=frontPos(s.x,s.y,s.dir),c=cellAt(f.x,f.y);
+ if(!c||c.terrain==='壁')return'目の前は壁だ。';
+ if(c.terrain==='扉')return'目の前に鉄の扉がある。';
+ if(c.terrain==='宝箱')return'目の前に宝箱がある。';
+ if(c.terrain==='ボス')return'扉の向こうから強い気配がする…';
+ return'目の前に通路が続いている。';}
+function findRole(r){for(var i=0;i<G.party.length;i++)if(G.party[i].role===r)return G.party[i];return null;}
+function mostInjured(){var best=null,ratio=1;G.party.forEach(function(p){if(p.hp<=0)return;var r=p.hp/p.maxHp;if(r<ratio){ratio=r;best=p;}});return ratio<1?best:null;}
+function heal(p,amt){var b=p.hp;p.hp=Math.min(p.maxHp,p.hp+amt);if(p.hp>0)p.status='正常';return p.hp-b;}
+function startBattle(name){G.state.battle=true;G.state.enemyName=name;G.state.enemyHp=MONSTERS[name].hp;}
+function randomEnemy(){var r=Math.random();return r<0.4?'コボルド':r<0.7?'スケルトン':r<0.9?'オーク':'ミミック';}
+
+function moveForward(){var s=G.state,f=frontPos(s.x,s.y,s.dir),c=cellAt(f.x,f.y);
+ if(!c||c.terrain==='壁'){addLog('壁にぶつかった。進めない。');return;}
+ if(c.terrain==='扉'){addLog('鉄の扉がある。「調べる」で開けよう。');return;}
+ if(c.terrain==='ボス'){startBattle('迷宮の王');addLog('玉座の間だ！ 迷宮の王が立ち上がった！');return;}
+ s.prevX=s.x;s.prevY=s.y;s.x=f.x;s.y=f.y;c.explored=true;
+ addLog(s.dir+'へ進んだ。'+c.description);
+ if(c.terrain!=='階段'&&Math.random()<ENCOUNTER_RATE){startBattle(randomEnemy());addLog(s.enemyName+'があらわれた！');}
+}
+function search(){var s=G.state,here=cellAt(s.x,s.y),f=frontPos(s.x,s.y,s.dir),front=cellAt(f.x,f.y);
+ if(front&&front.terrain==='扉'){
+   var thief=findRole('thief'),rate=thief&&thief.hp>0?0.9:0.65;
+   if(Math.random()<rate){front.terrain='通路';front.description='開いた鉄の扉の先に、玉座の間への通路が続いている。';front.explored=true;
+     addLog('フィオナが鍵穴をいじると、鉄の扉が重い音を立てて開いた！');}
+   else addLog('扉は開かない。もう一度調べてみよう。');
+   return;}
+ var chest=null;
+ if(here&&here.terrain==='宝箱')chest=here;else if(front&&front.terrain==='宝箱')chest=front;
+ if(chest){
+   if(Math.random()<0.25){chest.terrain='通路';chest.description='空の宝箱が転がっている。';chest.explored=true;
+     startBattle('ミミック');addLog('宝箱だと思ったらミミックだった！');return;}
+   var gold=80+Math.floor(Math.random()*71);
+   chest.terrain='通路';chest.description='開いた宝箱が置かれている。';chest.explored=true;
+   s.gold+=gold;s.potions+=1;
+   addLog('宝箱を開けた！ '+gold+'Gと傷薬1個を手に入れた。');return;}
+ addLog('周囲を調べたが、特別なものは見つからなかった。');
+}
+function camp(){var s=G.state,target=mostInjured();
+ if(!target){addLog('キャンプを張った。全員元気だ。');return;}
+ var healer=findRole('healer');
+ if(healer&&healer.hp>0&&healer.mp>=2){healer.mp-=2;
+   addLog('ワカハのリフレ施術！ '+target.name+'のHPが'+heal(target,12)+'回復した。');}
+ else if(s.potions>0){s.potions-=1;addLog('傷薬を使った。'+target.name+'のHPが'+heal(target,14)+'回復した。');}
+ else addLog('回復手段がない。町へ戻ろう。');
+}
+function town(){var s=G.state,cost=Math.min(TOWN_COST,s.gold);
+ s.gold-=cost;s.x=START_X;s.y=START_Y;s.dir='北';s.battle=false;s.enemyName='';s.enemyHp=0;
+ G.party.forEach(function(p){p.hp=p.maxHp;p.mp=p.maxMp;p.status='正常';});
+ addLog('町へ帰還した。宿代'+cost+'Gで全員全回復した。');
+}
+function partyAttack(useSpell){var s=G.state,enemy=MONSTERS[s.enemyName];if(!enemy){s.battle=false;return;}
+ var total=0,lines=[];
+ if(useSpell){var mage=findRole('mage');
+   if(!mage||mage.hp<=0||mage.mp<3){addLog('サキは絶頂魔術を唱えられない（MP不足か戦闘不能）。');enemyTurn(1);return;}
+   mage.mp-=3;total=14+Math.floor(Math.random()*9);
+   lines.push('サキの絶頂魔術！ '+total+'のダメージ！');}
+ else{G.party.forEach(function(p){if(p.hp<=0)return;
+   if(Math.random()<0.12){lines.push(p.name+'の攻撃は外れた！');return;}
+   var base=(p.role==='front'||p.role==='thief')?p.atk:Math.ceil(p.atk/2);
+   var dmg=Math.max(1,base+Math.floor(Math.random()*5)-2);total+=dmg;
+   lines.push(p.name+'の攻撃！ '+dmg+'のダメージ！');});}
+ s.enemyHp-=total;addLog(lines.join(' '));
+ if(s.enemyHp<=0)winBattle(enemy);else enemyTurn(useSpell?0.7:1);
+}
+function healSpell(){var healer=findRole('healer'),target=mostInjured();
+ if(!healer||healer.hp<=0||healer.mp<2)addLog('ワカハは施術できない（MP不足か戦闘不能）。');
+ else if(!target)addLog('回復が必要な仲間はいない。');
+ else{healer.mp-=2;addLog('ワカハのリフレ施術！ '+target.name+'のHPが'+heal(target,14)+'回復した。');}
+ if(G.state.battle)enemyTurn(1);
+}
+function runAway(){var s=G.state,thief=findRole('thief'),boss=s.enemyName==='迷宮の王';
+ var rate=boss?0.2:0.55;if(thief&&thief.hp>0)rate+=boss?0.1:0.25;
+ if(Math.random()<rate){addLog('うまく逃げ切れた！');s.battle=false;s.enemyName='';s.enemyHp=0;s.x=s.prevX;s.y=s.prevY;}
+ else{addLog('逃げられなかった！');enemyTurn(1);}
+}
+function enemyTurn(scale){var s=G.state;if(!s.battle)return;var enemy=MONSTERS[s.enemyName];if(!enemy)return;
+ var alive=G.party.filter(function(p){return p.hp>0;});if(!alive.length){partyWiped();return;}
+ var pool=[];alive.forEach(function(p){pool.push(p);if(p.role==='front'||p.role==='thief')pool.push(p);});
+ var target=pool[Math.floor(Math.random()*pool.length)];
+ var reduction=Math.max(0,8-target.ac);
+ var dmg=Math.max(1,Math.round((enemy.atk+Math.floor(Math.random()*5)-2-reduction)*scale));
+ target.hp=Math.max(0,target.hp-dmg);if(target.hp===0)target.status='戦闘不能';
+ addLog(enemy.name+'の攻撃！ '+target.name+'は'+dmg+'のダメージを受けた。');
+ if(!G.party.some(function(p){return p.hp>0;}))partyWiped();
+}
+function winBattle(enemy){var s=G.state;s.battle=false;s.enemyName='';s.enemyHp=0;s.gold+=enemy.gold;
+ var ups=[];G.party.forEach(function(p){if(p.hp<=0)return;p.exp+=enemy.exp;
+   while(p.exp>=p.lv*p.lv*60){p.lv+=1;p.maxHp+=5;p.hp+=5;if(p.maxMp>0){p.maxMp+=2;p.mp+=2;}p.atk+=1;ups.push(p.name+'はLv'+p.lv+'になった！');}});
+ addLog(enemy.name+'を倒した！ EXP'+enemy.exp+'と'+enemy.gold+'Gを手に入れた。'+(ups.length?' '+ups.join(' '):''));
+ if(enemy.name==='迷宮の王'){s.bossDefeated=true;s.potions+=2;
+   Object.keys(G.cells).forEach(function(k){var c=G.cells[k];if(c.terrain==='ボス'){c.terrain='通路';c.description='迷宮の王が倒れた玉座の間。静けさが戻っている。';c.explored=true;}});
+   addLog('迷宮の王を倒した！ B1F制覇！ 傷薬2個を手に入れた。町へ帰還しよう。');}
+}
+function partyWiped(){var s=G.state,lost=Math.floor(s.gold/2);s.gold-=lost;s.battle=false;s.enemyName='';s.enemyHp=0;
+ s.x=START_X;s.y=START_Y;s.dir='北';
+ G.party.forEach(function(p){p.hp=Math.ceil(p.maxHp/2);p.mp=p.maxMp;p.status='正常';});
+ addLog('全滅した… 町の教会で目覚めた。所持金の半分（'+lost+'G）を失った。');
+}
+function doAction(a){var s=G.state;
+ if(a==='reset'){if(confirm('最初からやり直しますか？')){resetGame();render();}return;}
+ s.turns+=1;
+ var battleActions=['attack','spellAttack','spellHeal','run'];
+ var exploreActions=['left','right','forward','search','camp','town'];
+ if(s.battle&&exploreActions.indexOf(a)>=0)addLog('敵が目の前にいる！ 探索はできない。');
+ else if(!s.battle&&battleActions.indexOf(a)>=0)addLog('今は戦闘中ではない。');
+ else if(a==='left'){s.dir=turnDir(s.dir,-1);addLog(s.dir+'を向いた。'+frontText());}
+ else if(a==='right'){s.dir=turnDir(s.dir,1);addLog(s.dir+'を向いた。'+frontText());}
+ else if(a==='forward')moveForward();
+ else if(a==='search')search();
+ else if(a==='camp')camp();
+ else if(a==='town')town();
+ else if(a==='attack')partyAttack(false);
+ else if(a==='spellAttack')partyAttack(true);
+ else if(a==='spellHeal')healSpell();
+ else if(a==='run')runAway();
+ var here=cellAt(s.x,s.y);if(here)here.explored=true;
+ var f=frontPos(s.x,s.y,s.dir),fc=cellAt(f.x,f.y);if(fc)fc.explored=true;
+ save();render();
+}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function symbolFor(t){return{'壁':'■','通路':'□','扉':'扉','宝箱':'宝','階段':'段','ボス':'王'}[t]||'□';}
+function drawView(){
+ var cv=document.getElementById('view');if(!cv||!cv.getContext)return;
+ var ctx=cv.getContext('2d'),W=cv.width,H=cv.height,s=G.state;
+ ctx.fillStyle='#02040c';ctx.fillRect(0,0,W,H);
+ // corridor
+ ctx.fillStyle='#111a30';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(W*0.32,H*0.28);ctx.lineTo(W*0.32,H*0.72);ctx.lineTo(0,H);ctx.closePath();ctx.fill();
+ ctx.beginPath();ctx.moveTo(W,0);ctx.lineTo(W*0.68,H*0.28);ctx.lineTo(W*0.68,H*0.72);ctx.lineTo(W,H);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#0a1024';ctx.fillRect(W*0.32,H*0.28,W*0.36,H*0.44);
+ ctx.strokeStyle='#3f6b4f';ctx.lineWidth=3;ctx.strokeRect(W*0.32,H*0.28,W*0.36,H*0.44);
+ ctx.strokeStyle='#24304d';ctx.lineWidth=2;
+ for(var i=1;i<4;i++){ctx.beginPath();ctx.moveTo(W*0.32*i/1*0.25,H*i/4);ctx.lineTo(W-W*0.32*i/1*0.25,H*i/4);ctx.stroke();}
+ var f=frontPos(s.x,s.y,s.dir),c=cellAt(f.x,f.y),t=c?c.terrain:'壁';
+ ctx.textAlign='center';
+ if(s.battle){
+   ctx.fillStyle='#ff6b6b';ctx.font='bold 64px sans-serif';
+   ctx.fillText(s.enemyName==='迷宮の王'?'♛':'☠',W/2,H*0.52);
+   ctx.font='bold 22px sans-serif';ctx.fillStyle='#ffd7d7';
+   ctx.fillText(s.enemyName,W/2,H*0.64);
+ }else if(t==='壁'){
+   ctx.fillStyle='#2a3a5c';ctx.fillRect(W*0.34,H*0.30,W*0.32,H*0.40);
+   ctx.strokeStyle='#3f6b4f';ctx.strokeRect(W*0.34,H*0.30,W*0.32,H*0.40);
+   ctx.fillStyle='#9fb7a8';ctx.font='bold 20px sans-serif';ctx.fillText('壁',W/2,H*0.53);
+ }else if(t==='扉'){
+   ctx.fillStyle='#4a2f1d';ctx.fillRect(W*0.40,H*0.30,W*0.20,H*0.42);
+   ctx.strokeStyle='#ffd166';ctx.strokeRect(W*0.40,H*0.30,W*0.20,H*0.42);
+   ctx.fillStyle='#ffd166';ctx.beginPath();ctx.arc(W*0.56,H*0.52,6,0,7);ctx.fill();
+   ctx.font='bold 20px sans-serif';ctx.fillText('鉄の扉',W/2,H*0.82);
+ }else if(t==='宝箱'){
+   ctx.fillStyle='#7a4a21';ctx.fillRect(W*0.38,H*0.48,W*0.24,H*0.20);
+   ctx.fillStyle='#ffd166';ctx.fillRect(W*0.38,H*0.48,W*0.24,10);ctx.fillRect(W*0.48,H*0.48,14,H*0.20);
+   ctx.font='bold 20px sans-serif';ctx.fillText('宝箱',W/2,H*0.82);
+ }else if(t==='ボス'){
+   ctx.fillStyle='#ff6b6b';ctx.font='bold 64px sans-serif';ctx.fillText('♛',W/2,H*0.55);
+   ctx.font='bold 20px sans-serif';ctx.fillText('強い気配…',W/2,H*0.82);
+ }else{
+   ctx.fillStyle='#8dff9a';ctx.font='bold 36px sans-serif';ctx.fillText('↑',W/2,H*0.55);
+   ctx.font='bold 18px sans-serif';ctx.fillText('通路が続いている',W/2,H*0.82);
+ }
+}
+function render(){var s=G.state;
+ var cells='';
+ for(var y=1;y<=8;y++)for(var x=1;x<=8;x++){var c=cellAt(x,y),player=(x===s.x&&y===s.y);
+   var sym=player?{'北':'▲','東':'▶','南':'▼','西':'◀'}[s.dir]:(c.explored?symbolFor(c.terrain):'　');
+   var cls='cell'+(player?' player':'')+(c.terrain==='ボス'&&c.explored?' boss':'')+(c.terrain==='宝箱'&&c.explored?' treasure':'');
+   cells+='<div class="'+cls+'">'+esc(sym)+'</div>';}
+ var log=s.log.slice().reverse().map(function(l){return'<div>&gt; '+esc(l)+'</div>';}).join('');
+ var party=G.party.map(function(p){
+   return'<div class="card"><b>'+esc(p.name)+'</b>（'+esc(p.job)+'）Lv'+p.lv+
+   '<div class="bar"><i style="width:'+Math.max(0,p.hp/p.maxHp*100)+'%"></i></div>'+
+   '<span class="hp">HP '+p.hp+'/'+p.maxHp+'</span> <span class="mp">MP '+p.mp+'/'+p.maxMp+'</span>'+
+   (p.maxMp?'<div class="bar mpbar"><i style="width:'+(p.mp/p.maxMp*100)+'%"></i></div>':'')+
+   '<br>攻撃 '+p.atk+' AC '+p.ac+' EXP '+p.exp+' <span class="'+(p.hp<=0?'dead':'')+'">'+esc(p.status)+'</span></div>';}).join('');
+ var enemy=s.battle?'<div class="enemy">'+esc(s.enemyName)+' HP '+s.enemyHp+'/'+MONSTERS[s.enemyName].hp+'</div>':'<div class="muted">探索中'+(s.bossDefeated?'（B1F制覇済み）':'')+'</div>';
+ var explore=[['left','↺ 左を向く'],['forward','↑ 前へ進む'],['right','↻ 右を向く'],['search','調べる'],['camp','⛺ キャンプ'],['town','🏰 町へ戻る']];
+ var battle=[['attack','⚔ たたかう'],['spellAttack','✨ 絶頂魔術'],['spellHeal','💚 リフレ施術'],['run','💨 逃げる']];
+ var btns=(s.battle?battle:explore).map(function(b){return'<button onclick="doAction(\''+b[0]+'\')">'+b[1]+'</button>';}).join('');
+ var f=frontPos(s.x,s.y,s.dir),fc=cellAt(f.x,f.y);
+ document.getElementById('app').innerHTML=
+  '<div class="box"><h1>迷宮の王 '+esc(s.floor)+'</h1>'+
+  '<div>座標:('+s.x+','+s.y+') 向き:'+esc(s.dir)+' 所持金:'+s.gold+'G 傷薬:'+s.potions+'個 ターン:'+s.turns+'</div>'+
+  '<div>目の前: '+esc(fc?fc.terrain:'壁')+' ― '+esc(fc?fc.description:'石壁が立ちはだかっている。')+'</div>'+enemy+'</div>'+
+  '<div class="box"><canvas id="view" width="720" height="360"></canvas></div>'+
+  '<div class="box"><div class="map">'+cells+'</div></div>'+
+  '<div class="box log" id="log">'+log+'</div>'+
+  '<div class="box"><div class="buttons">'+btns+'</div></div>'+
+  '<div class="party">'+party+'</div>'+
+  '<div class="box small">キー操作: ←→向きを変える / ↑前へ / S調べる / Cキャンプ / T町へ戻る<br>'+
+  'スプレッドシート版『迷宮の王』の作り方は <a href="https://note.com/nawomidou/n/nd8f94a6cf315" target="_blank" rel="noopener">note有料記事</a> で公開中です。<br>'+
+  '<button onclick="doAction(\'reset\')" style="margin-top:8px;font-size:13px;padding:7px 12px">最初からやり直す</button></div>';
+ drawView();
+ var logEl=document.getElementById('log');if(logEl)logEl.scrollTop=logEl.scrollHeight;
+}
+document.addEventListener('keydown',function(e){
+ var k=e.key;
+ if(k==='ArrowLeft'||k==='a'||k==='A')doAction('left');
+ else if(k==='ArrowRight'||k==='d'||k==='D')doAction('right');
+ else if(k==='ArrowUp'||k==='w'||k==='W')doAction('forward');
+ else if(k==='s'||k==='S')doAction('search');
+ else if(k==='c'||k==='C')doAction('camp');
+ else if(k==='t'||k==='T')doAction('town');
+ else return;
+ e.preventDefault();
+});
+load();render();
+window.__MK={get state(){return G.state;},get party(){return G.party;},get cells(){return G.cells;},
+ act:doAction,reset:function(){resetGame();render();},startBattle:startBattle};
+</script></body></html>
