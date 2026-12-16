@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PRIMORDIA — 人工生命タンク</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;900&family=M+PLUS+1+Code:wght@400;500;600;700&display=swap');
+
+:root{
+  --bg: #070d0b;
+  --bg-alt: #0b1512;
+  --panel: #0e1a16;
+  --panel-border: #214034;
+  --grid-line: rgba(143,227,166,0.055);
+  --phosphor: #8fe3a6;
+  --phosphor-bright: #c3ffd6;
+  --phosphor-dim: #4f7d63;
+  --amber: #e8a33d;
+  --lime: #c8ff5c;
+  --danger: #ff8a7a;
+  --text-main: #cfe3d8;
+  --text-dim: #71897d;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text-main);
+  font-family: 'Noto Sans JP', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background-image:
+    radial-gradient(circle at 20% 10%, rgba(143,227,166,0.05), transparent 40%),
+    radial-gradient(circle at 80% 90%, rgba(232,163,61,0.04), transparent 40%);
+}
+
+.app {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 22px 18px 40px;
+}
+
+/* ---------- header ---------- */
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 14px;
+  border-bottom: 1px solid var(--panel-border);
+  padding-bottom: 16px;
+  margin-bottom: 18px;
+}
+
+.title-block .eyebrow {
+  font-family: 'M PLUS 1 Code', monospace;
+  font-size: 11px;
+  letter-spacing: 0.28em;
+  color: var(--phosphor-dim);
+  margin: 0 0 6px;
+}
+
+.title-block h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: var(--phosphor-bright);
+  text-shadow: 0 0 18px rgba(143,227,166,0.25);
+}
+
+.title-block p {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  max-width: 46ch;
+  line-height: 1.6;
+}
+
+/* generation odometer - signature element */
+.odometer-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.odometer-label {
+  font-family: 'M PLUS 1 Code', monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.22em;
+  color: var(--phosphor-dim);
+}
+.odometer {
+  display: flex;
+  gap: 3px;
+  background: #050908;
+  padding: 6px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--panel-border);
+  box-shadow: inset 0 0 12px rgba(0,0,0,0.6);
+}
+.odometer .digit {
+  width: 20px;
+  text-align: center;
+  font-family: 'M PLUS 1 Code', monospace;
+  font-weight: 700;
+  font-size: 22px;
+  color: var(--phosphor-bright);
+  text-shadow: 0 0 10px rgba(143,227,166,0.65);
+}
+
+/* ---------- layout ---------- */
+main {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 860px) {
+  main { grid-template-columns: 1fr; }
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+/* ---------- tank ---------- */
+.tank-panel .panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--panel-border);
+}
+.panel-head h2 {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+.legend {
+  font-family: 'M PLUS 1 Code', monospace;
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+
+.tank-canvas-wrap {
+  position: relative;
+  background:
+    linear-gradient(rgba(143,227,166,0.04) 1px, transparent 1px) 0 0/28px 28px,
+    linear-gradient(90deg, rgba(143,227,166,0.04) 1px, transparent 1px) 0 0/28px 28px,
+    radial-gradient(ellipse at 50% 30%, #0d1a15, #060b09 78%);
+  cursor: crosshair;
+}
+#tank { display: block; width: 100%; height: auto; }
+
+.tank-footer {
+  padding: 8px 14px;
+  font-size: 11px;
+  color: var(--text-dim);
+  border-top: 1px solid var(--panel-border);
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ---------- side panel ---------- */
+.side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  background: var(--panel-border);
+}
+.stat-cell {
+  background: var(--panel);
+  padding: 10px 10px 12px;
+}
+.stat-cell .k {
+  font-size: 10px;
+  color: var(--text-dim);
+  letter-spacing: 0.04em;
+}
+.stat-cell .v {
+  font-family: 'M PLUS 1 Code', monospace;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--phosphor-bright);
+  margin-top: 2px;
+}
+
+.controls {
+  padding: 12px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+button {
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  background: var(--bg-alt);
+  border: 1px solid var(--panel-border);
+  color: var(--text-main);
+  padding: 7px 12px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: border-color .15s, color .15s, background .15s;
+}
+button:hover { border-color: var(--phosphor-dim); color: var(--phosphor-bright); }
+button:focus-visible { outline: 2px solid var(--phosphor); outline-offset: 1px; }
+button.primary {
+  background: rgba(143,227,166,0.1);
+  border-color: var(--phosphor-dim);
+  color: var(--phosphor-bright);
+}
+button.active {
+  background: var(--phosphor);
+  color: #08130f;
+  border-color: var(--phosphor);
+}
+.speed-group {
+  display: flex;
+  gap: 4px;
+  background: var(--bg-alt);
+  padding: 3px;
+  border-radius: 6px;
+  border: 1px solid var(--panel-border);
+}
+.speed-group button { padding: 5px 9px; font-size: 11.5px; border: none; background: transparent; }
+.speed-group button.active { background: var(--phosphor); color: #08130f; border-radius: 4px; }
+.spacer { flex: 1; }
+
+/* ---------- log console ---------- */
+.log-panel .panel-head { padding: 10px 14px; border-bottom: 1px solid var(--panel-border); display:flex; justify-content:space-between; align-items:center;}
+.log-console {
+  height: 320px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  font-family: 'M PLUS 1 Code', monospace;
+  font-size: 11.5px;
+  line-height: 1.75;
+  background: #050908;
+}
+.log-console::-webkit-scrollbar { width: 8px; }
+.log-console::-webkit-scrollbar-thumb { background: var(--panel-border); border-radius: 4px; }
+.log-line { white-space: pre-wrap; word-break: break-word; opacity: 0; animation: fadein .25s forwards; }
+@keyframes fadein { to { opacity: 1; } }
+.log-line.birth { color: var(--phosphor); }
+.log-line.death { color: var(--danger); opacity: .85 !important; }
+.log-line.mutation { color: var(--amber); }
+.log-line.milestone { color: var(--phosphor-bright); font-weight: 700; }
+.log-line.system { color: var(--text-dim); }
+.log-line.feed { color: var(--lime); }
+.log-line.tracked { color: #ff6b5c; font-weight: 700; }
+.log-line.branch { color: #c792ea; font-weight: 700; }
+
+/* ---------- archetype breakdown ---------- */
+.archetype-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 9px 14px;
+  border-top: 1px solid var(--panel-border);
+}
+.archetype-pill {
+  font-family: 'M PLUS 1 Code', monospace;
+  font-size: 10.5px;
+  padding: 3px 9px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--bg-alt);
+  border: 1px solid var(--panel-border);
+  color: var(--text-main);
+}
+.archetype-pill i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+
+/* ---------- tracked lineage panel ---------- */
+.tracked-panel {
+  padding: 10px 14px;
+  border-top: 1px solid var(--panel-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.tracked-panel.inactive { color: var(--text-dim); }
+.tracked-panel.active { background: rgba(255,59,59,0.06); }
+.tracked-dot {
+  width: 9px; height: 9px; border-radius: 50%;
+  background: #ff3b3b;
+  box-shadow: 0 0 8px #ff3b3b;
+  display: inline-block;
+  margin-right: 7px;
+  flex-shrink: 0;
+}
+.tracked-info b { color: var(--phosphor-bright); font-family: 'M PLUS 1 Code', monospace; }
+.tracked-info { line-height: 1.7; }
+button.danger-ghost {
+  border-color: rgba(255,59,59,0.4);
+  color: #ff8a7a;
+}
+button.danger-ghost:hover { border-color: #ff3b3b; color: #ff3b3b; }
+
+/* ---------- help modal ---------- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(3,7,6,0.72);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  padding: 20px;
+}
+.modal-overlay[hidden] { display: none; }
+.modal {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  max-width: 480px;
+  width: 100%;
+  max-height: 84vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+}
+.modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--panel-border);
+}
+.modal-head h2 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--phosphor-bright);
+  font-weight: 700;
+}
+.modal-head button {
+  padding: 3px 9px;
+  font-size: 14px;
+  line-height: 1;
+}
+.modal-body { padding: 16px 18px 20px; }
+.howto-item {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.howto-item:last-child { margin-bottom: 0; }
+.howto-icon {
+  font-size: 17px;
+  width: 26px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.howto-text .t {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--phosphor-bright);
+  margin-bottom: 2px;
+}
+.howto-text .d {
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.65;
+}
+.howto-text .d .k { color: var(--phosphor); }
+.howto-text .d .k2 { color: var(--danger); }
+.log-legend-mini {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 4px;
+  font-family: 'M PLUS 1 Code', monospace;
+  font-size: 11px;
+}
+.log-legend-mini span { display: flex; align-items: center; gap: 5px; }
+.log-legend-mini i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+footer.credit {
+  margin-top: 16px;
+  font-size: 10.5px;
+  color: var(--text-dim);
+  font-family: 'M PLUS 1 Code', monospace;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .log-line { animation: none; opacity: 1; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="title-block">
+      <p class="eyebrow">ARTIFICIAL LIFE OBSERVATORY</p>
+      <h1>PRIMORDIA <span style="font-size:13px; font-weight:600; color:var(--text-dim); letter-spacing:0.04em;">プリモーディア</span></h1>
+      <p>ガラスの水槽の中で、単純な遺伝子を持つ人工生命体が餌を探し、エネルギーを蓄え、繁殖する。子は親の遺伝子をわずかに変異させて受け継ぐ ── 淘汰と偶然だけで、巨大化するもの、小さく素早いもの、群れで動くもの、獲物を襲うもの、共生するもの、動かず殻を固めるもの……恐竜のように、いくつもの系統が枝分かれしながら進化していく。</p>
+      <button id="helpBtn" style="margin-top:10px;">❔ 遊び方</button>
+    </div>
+    <div class="odometer-wrap">
+      <div class="odometer-label">MAX GENERATION</div>
+      <div class="odometer" id="odometer"></div>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel tank-panel">
+      <div class="panel-head">
+        <h2>TANK-01</h2>
+        <div class="legend">色=系統 ／ 形=進化した特徴 ／ 明るさ=エネルギー ／ 🔴赤丸=追跡中</div>
+      </div>
+      <div class="tank-canvas-wrap">
+        <canvas id="tank" width="900" height="560"></canvas>
+      </div>
+      <div class="tank-footer">
+        <span>生物をクリックで追跡開始(子孫が増えるほど追跡先も増えます) ・ 何もない場所をクリックで餌を投下</span>
+        <span id="tickCounter">tick 0</span>
+      </div>
+    </section>
+
+    <aside class="side-panel">
+      <div class="panel">
+        <div class="stats-grid" id="statsGrid"></div>
+        <div class="archetype-bar" id="archetypeBar"></div>
+        <div class="tracked-panel inactive" id="trackedPanel">
+          <div class="tracked-info" id="trackedInfo">生物をクリックすると、ここに系統情報が表示されます</div>
+        </div>
+        <div class="controls">
+          <button class="primary" id="playPauseBtn">⏸ 一時停止</button>
+          <div class="speed-group" id="speedGroup"></div>
+          <div class="spacer"></div>
+          <button id="resetBtn">⟲ リセット</button>
+        </div>
+      </div>
+
+      <div class="panel log-panel">
+        <div class="panel-head">
+          <h2>EVENT LOG</h2>
+          <div class="legend" id="logCount">0 件</div>
+        </div>
+        <div class="log-console" id="log"></div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="credit">observatory v1 ・ 遺伝子は18種類、体サイズは最大10倍まで開きます ・ 突然変異は毎世代ランダムに発生し、まれに大きく飛躍します ・ 個体数の上限は65 ・ このファイルはブラウザだけで動作します(サーバー通信なし)</footer>
+</div>
+
+<div class="modal-overlay" id="helpOverlay" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <h2>PRIMORDIA の遊び方</h2>
+      <button id="closeHelp" aria-label="閉じる">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="howto-item">
+        <div class="howto-icon">🖱</div>
+        <div class="howto-text">
+          <div class="t">生物をクリック → 系統を追跡</div>
+          <div class="d">クリックした個体を<span class="k2">赤い丸</span>で囲みます。その子・孫・ひ孫……と生まれるたびに同じ印がついていくので、子孫が増えるほど追跡対象も自動的に増えていきます。1つの血統がどんな姿に分かれていくかを追いかけられます。</div>
+        </div>
+      </div>
+      <div class="howto-item">
+        <div class="howto-icon">🍽</div>
+        <div class="howto-text">
+          <div class="t">何もない場所をクリック → 餌を投下</div>
+          <div class="d">その場所に餌が発生します。局所的にエサ場を作って、生存競争のきっかけを作れます。</div>
+        </div>
+      </div>
+      <div class="howto-item">
+        <div class="howto-icon">🦕</div>
+        <div class="howto-text">
+          <div class="t">枝分かれする進化</div>
+          <div class="d">遺伝子の組み合わせ次第で、性質がはっきり異なる系統が現れます ── <b style="color:#e8a33d">巨大型</b>、<b style="color:#c8ff5c">小型高速</b>、<b style="color:#b39ddb">群生型</b>、<b style="color:#ff6b5c">捕食型</b>、<b style="color:#7fd8e8">共生型</b>、<b style="color:#9aa79e">定着型</b>、<b style="color:#f2789f">触手型</b>、<b style="color:#d4a373">四足型</b>、<b style="color:#5eead4">細長型</b>。体サイズは最小から最大で約10倍差がつきます。サイドパネルの内訳バーで今どの系統がいるか確認できます。</div>
+        </div>
+      </div>
+      <div class="howto-item">
+        <div class="howto-icon">⚡</div>
+        <div class="howto-text">
+          <div class="t">まれに起こる大きな飛躍</div>
+          <div class="d">突然変異は普段は少しずつですが、ごくまれに1つの遺伝子が大きく飛ぶことがあります。小型高速系統の子が、ある日突然捕食型として生まれる ── そんな予測できない進化も起こります。</div>
+        </div>
+      </div>
+      <div class="howto-item">
+        <div class="howto-icon">⏯</div>
+        <div class="howto-text">
+          <div class="t">再生・一時停止・速度</div>
+          <div class="d">⏸で観察を止めて個体をじっくり見る。×1〜×8で世代交代を早送りできます。</div>
+        </div>
+      </div>
+      <div class="howto-item">
+        <div class="howto-icon">📜</div>
+        <div class="howto-text">
+          <div class="t">ログの読み方</div>
+          <div class="d">
+            <div class="log-legend-mini">
+              <span><i style="background:var(--phosphor)"></i>誕生</span>
+              <span><i style="background:var(--danger)"></i>死亡(餓死・捕食・寿命)</span>
+              <span><i style="background:var(--amber)"></i>顕著な突然変異</span>
+              <span><i style="background:var(--phosphor-bright)"></i>世代記録更新</span>
+              <span><i style="background:#c792ea"></i>系統分岐</span>
+              <span><i style="background:#ff6b5c"></i>追跡中の系統</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="howto-item">
+        <div class="howto-icon">⚠</div>
+        <div class="howto-text">
+          <div class="t">全滅したら</div>
+          <div class="d">水槽が空になると、自動的に新しい原始集団が投入されます。⟲リセットでいつでも最初からやり直せます。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------------- constants ----------------
+  const W = 900, H = 560;
+  const FOOD_CAP = 55;
+  const MAX_POP = 65;
+  const INIT_POP = 14;
+  const BASE_METABOLISM = 0.006;
+  const FLAT_COST = 0.013;
+  const FOOD_ENERGY = 34;
+  const TURN_RATE = 0.09;
+  const EPOCH_INTERVAL = 450;
+  const FRAMES_PER_TICK = 3; // simulation runs at ~1/3 of display frame rate -> calmer pace
+
+  const AGGRESSION_THRESHOLD = 0.32;
+  const ATTACK_DAMAGE_BASE = 14;
+  const ATTACK_COOLDOWN = 40;
+  const SESSILE_MOBILITY_THRESHOLD = 0.15;
+  const SESSILE_REGEN = 0.05;
+  const SYMBIOSIS_RADIUS = 46;
+  const SYMBIOSIS_RATE = 0.05;
+  const ARMOR_COST = 0.004;
+  const SCHOOL_LINK_DIST = 55;
+
+  const GENE_BOUNDS = {
+    speed:        [0.2, 3.0],
+    senseRadius:  [14, 165],
+    size:         [2.0, 20],
+    efficiency:   [0.5, 1.9],
+    reproThreshold:[32, 150],
+    mutRate:      [0.03, 0.3],
+    segments:     [3, 9],
+    spikiness:    [0, 0.6],
+    mobility:     [0.05, 1.0],
+    armor:        [0, 0.9],
+    aggression:   [0, 0.9],
+    schooling:    [0, 0.9],
+    symbiosis:    [0, 0.9],
+    elongation:   [0, 1],
+    tentacleCount:[0, 6],
+    tentacleLength:[0, 1],
+    legs:         [0, 1],
+  };
+
+  const ARCHETYPE_LABELS = {
+    sessile: '定着型(硬殻)',
+    giant: '巨大型',
+    fast: '小型高速',
+    predator: '捕食型',
+    symbiont: '共生型',
+    schooling: '群生型',
+    tentacled: '触手型',
+    quadruped: '四足型',
+    elongated: '細長型',
+    generalist: '標準型',
+  };
+  const ARCHETYPE_COLORS = {
+    sessile: '#9aa79e',
+    giant: '#e8a33d',
+    fast: '#c8ff5c',
+    predator: '#ff6b5c',
+    symbiont: '#7fd8e8',
+    schooling: '#b39ddb',
+    tentacled: '#f2789f',
+    quadruped: '#d4a373',
+    elongated: '#5eead4',
+    generalist: '#8fe3a6',
+  };
+  function classify(g){
+    const effSpeed = g.speed * g.mobility;
+    if(g.mobility < SESSILE_MOBILITY_THRESHOLD) return 'sessile';
+    if(g.size > 13) return 'giant';
+    if(g.size < 4.2 && effSpeed > 1.5) return 'fast';
+    if(g.aggression > 0.4) return 'predator';
+    if(g.symbiosis > 0.45) return 'symbiont';
+    if(g.schooling > 0.45) return 'schooling';
+    if(g.tentacleCount >= 3 && g.tentacleLength > 0.35) return 'tentacled';
+    if(g.legs > 0.55) return 'quadruped';
+    if(g.elongation > 0.65) return 'elongated';
+    return 'generalist';
+  }
+
+  // ---------------- state ----------------
+  let organisms = [];
+  let food = [];
+  let ticks = 0;
+  let maxGeneration = 0;
+  let nextId = 1;
+  let running = true;
+  let simSpeed = 1;
+
+  // lineage tracking
+  let trackedRootId = null;
+  let trackedFounderGen = 0;
+  let trackedMaxGen = 0;
+  let trackedBornTotal = 0;
+  let trackedDiedTotal = 0;
+  let trackedStartTick = 0;
+
+  const canvas = document.getElementById('tank');
+  const ctx = canvas.getContext('2d');
+  const logEl = document.getElementById('log');
+  const logCountEl = document.getElementById('logCount');
+  const tickCounterEl = document.getElementById('tickCounter');
+  const odometerEl = document.getElementById('odometer');
+  const statsGridEl = document.getElementById('statsGrid');
+  const playPauseBtn = document.getElementById('playPauseBtn');
+  const speedGroup = document.getElementById('speedGroup');
+  const resetBtn = document.getElementById('resetBtn');
+  const trackedPanelEl = document.getElementById('trackedPanel');
+  const trackedInfoEl = document.getElementById('trackedInfo');
+  const archetypeBarEl = document.getElementById('archetypeBar');
+  const helpBtn = document.getElementById('helpBtn');
+  const helpOverlay = document.getElementById('helpOverlay');
+  const closeHelp = document.getElementById('closeHelp');
+
+  let logEntryCount = 0;
+
+  // ---------------- utils ----------------
+  function rand(min, max){ return min + Math.random()*(max-min); }
+  function clamp(v, min, max){ return Math.max(min, Math.min(max, v)); }
+  function gaussian(){
+    let u = 0, v = 0;
+    while(u === 0) u = Math.random();
+    while(v === 0) v = Math.random();
+    return Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*v);
+  }
+  function turnToward(current, target, rate){
+    let diff = target - current;
+    while(diff > Math.PI) diff -= Math.PI*2;
+    while(diff < -Math.PI) diff += Math.PI*2;
+    return current + diff*rate;
+  }
+  function fmt(n, d){ return n.toFixed(d===undefined?2:d); }
+
+  // ---------------- genome ----------------
+  function randomGenome(){
+    return {
+      speed: rand(0.5, 1.3),
+      senseRadius: rand(40, 95),
+      size: rand(4.5, 7.5),
+      efficiency: rand(0.8, 1.3),
+      reproThreshold: rand(60, 100),
+      mutRate: rand(0.04, 0.15),
+      hue: rand(0, 360),
+      segments: rand(4, 7),
+      spikiness: rand(0.05, 0.3),
+      mobility: rand(0.55, 1.0),
+      armor: rand(0, 0.2),
+      aggression: rand(0, 0.15),
+      schooling: rand(0, 0.2),
+      symbiosis: rand(0, 0.2),
+      elongation: rand(0, 0.25),
+      tentacleCount: rand(0, 2),
+      tentacleLength: rand(0, 0.15),
+      legs: rand(0, 0.15),
+    };
+  }
+
+  const CONTINUOUS_GENES = ['speed','senseRadius','size','efficiency','reproThreshold',
+    'mobility','armor','aggression','schooling','symbiosis','elongation','tentacleLength','legs'];
+  const LEAP_POOL = ['speed','size','mobility','armor','aggression','schooling','symbiosis',
+    'elongation','tentacleLength','tentacleCount','legs'];
+
+  function mutateGenome(g){
+    const child = Object.assign({}, g);
+    for(const key of CONTINUOUS_GENES){
+      const [lo, hi] = GENE_BOUNDS[key];
+      const range = hi - lo;
+      const delta = gaussian() * g.mutRate * range * 0.16;
+      child[key] = clamp(g[key] + delta, lo, hi);
+    }
+    // shape genes: drift slowly, visible morphology change over generations
+    {
+      const [lo, hi] = GENE_BOUNDS.segments;
+      child.segments = clamp(g.segments + gaussian()*g.mutRate*(hi-lo)*0.22, lo, hi);
+    }
+    {
+      const [lo, hi] = GENE_BOUNDS.spikiness;
+      child.spikiness = clamp(g.spikiness + gaussian()*g.mutRate*(hi-lo)*0.28, lo, hi);
+    }
+    {
+      const [lo, hi] = GENE_BOUNDS.tentacleCount;
+      child.tentacleCount = clamp(g.tentacleCount + gaussian()*g.mutRate*(hi-lo)*0.22, lo, hi);
+    }
+    // mutRate itself can drift slightly (meta-evolution)
+    const [mlo, mhi] = GENE_BOUNDS.mutRate;
+    child.mutRate = clamp(g.mutRate + gaussian()*0.01, mlo, mhi);
+    // hue: usually stable, occasionally jumps (visible lineage split)
+    if(Math.random() < g.mutRate*0.6){
+      child.hue = (g.hue + rand(-45, 45) + 360) % 360;
+    }
+    // rare evolutionary leap: a gene re-rolls across its whole range, so a lineage
+    // can suddenly veer somewhere unrelated to where it was heading (punctuated evolution)
+    if(Math.random() < 0.035 + g.mutRate*0.12){
+      const leapCount = 1 + (Math.random() < 0.3 ? 1 : 0);
+      for(let k=0;k<leapCount;k++){
+        const key = LEAP_POOL[Math.floor(Math.random()*LEAP_POOL.length)];
+        const [lo, hi] = GENE_BOUNDS[key];
+        child[key] = rand(lo, hi);
+      }
+      child._leaped = true;
+    }
+    return child;
+  }
+
+  function relDiff(a, b){ return Math.abs(b-a) / (Math.abs(a) + 1e-6); }
+
+  // ---------------- organism ----------------
+  function spawnOrganism(genome, x, y, generation, parentId){
+    return {
+      id: nextId++,
+      x, y,
+      angle: rand(0, Math.PI*2),
+      energy: rand(30, 45),
+      age: 0,
+      maxAge: 2600 + Math.random()*1300,
+      generation,
+      parentId: parentId || null,
+      genome,
+      trackedLineage: false,
+      attackCooldown: 0,
+      lastAttackedTick: -999,
+    };
+  }
+
+  function seedPopulation(n){
+    for(let i=0;i<n;i++){
+      const g = randomGenome();
+      organisms.push(spawnOrganism(g, rand(60,W-60), rand(60,H-60), 0, null));
+    }
+  }
+
+  function spawnFoodAt(x, y, count){
+    for(let i=0;i<count;i++){
+      if(food.length >= FOOD_CAP) break;
+      food.push({
+        x: clamp(x + rand(-22,22), 6, W-6),
+        y: clamp(y + rand(-22,22), 6, H-6),
+      });
+    }
+  }
+
+  // ---------------- logging ----------------
+  function addLog(msg, type){
+    const div = document.createElement('div');
+    div.className = 'log-line ' + (type||'system');
+    div.textContent = msg;
+    const wasNearBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 48;
+    logEl.appendChild(div);
+    logEntryCount++;
+    while(logEl.children.length > 240){ logEl.removeChild(logEl.firstChild); }
+    if(wasNearBottom){ logEl.scrollTop = logEl.scrollHeight; }
+    logCountEl.textContent = logEntryCount + ' 件';
+  }
+
+  // ---------------- sensing helpers ----------------
+  function findNearestFood(o, g){
+    let nearest = null, nd2 = g.senseRadius*g.senseRadius;
+    for(const f of food){
+      const dx = f.x-o.x, dy = f.y-o.y;
+      const d2 = dx*dx+dy*dy;
+      if(d2 < nd2){ nd2 = d2; nearest = f; }
+    }
+    return nearest;
+  }
+
+  function findNearestPrey(o, g){
+    let nearest = null, nd2 = g.senseRadius*g.senseRadius;
+    for(const other of organisms){
+      if(other === o) continue;
+      if(other.genome.size > g.size*1.35) continue; // too large to attack
+      const dx = other.x-o.x, dy = other.y-o.y;
+      const d2 = dx*dx+dy*dy;
+      if(d2 < nd2){ nd2 = d2; nearest = other; }
+    }
+    return nearest;
+  }
+
+  // ---------------- simulation tick ----------------
+  function tick(){
+    // food spawning
+    if(food.length < FOOD_CAP && Math.random() < 0.35){
+      food.push({ x: rand(8,W-8), y: rand(8,H-8) });
+    }
+
+    const newborns = [];
+
+    for(let i = organisms.length - 1; i >= 0; i--){
+      const o = organisms[i];
+      const g = o.genome;
+      if(o.attackCooldown > 0) o.attackCooldown--;
+
+      // --- sensing & steering: predation > foraging > schooling > wander ---
+      let dirx = 0, diry = 0, haveTarget = false;
+      let huntTarget = null, foodTarget = null;
+
+      if(g.aggression > AGGRESSION_THRESHOLD){
+        huntTarget = findNearestPrey(o, g);
+        if(huntTarget){
+          dirx += huntTarget.x-o.x; diry += huntTarget.y-o.y;
+          haveTarget = true;
+        }
+      }
+      if(!haveTarget || g.aggression < 0.65){
+        const f = findNearestFood(o, g);
+        if(f){
+          const w = haveTarget ? 0.25 : 1;
+          dirx += (f.x-o.x)*w; diry += (f.y-o.y)*w;
+          haveTarget = true;
+          foodTarget = f;
+        }
+      }
+      if(g.schooling > 0.08){
+        let nx=0, ny=0, cnt=0;
+        const senseR = g.senseRadius*0.6;
+        for(const other of organisms){
+          if(other === o) continue;
+          const dx = other.x-o.x, dy = other.y-o.y;
+          const d2 = dx*dx+dy*dy;
+          if(d2 < senseR*senseR){
+            const hueDiff = Math.abs(((other.genome.hue-g.hue+540)%360)-180);
+            if(hueDiff < 28){ nx += other.x; ny += other.y; cnt++; }
+          }
+        }
+        if(cnt > 0){
+          const cx = nx/cnt, cy = ny/cnt;
+          dirx += (cx-o.x)*g.schooling*0.7;
+          diry += (cy-o.y)*g.schooling*0.7;
+          haveTarget = true;
+        }
+      }
+
+      let desiredAngle;
+      if(haveTarget && (dirx !== 0 || diry !== 0)){
+        desiredAngle = Math.atan2(diry, dirx);
+      } else {
+        desiredAngle = o.angle + (Math.random()-0.5)*0.7;
+      }
+      o.angle = turnToward(o.angle, desiredAngle, TURN_RATE);
+
+      const effSpeed = g.speed * g.mobility;
+      o.x += Math.cos(o.angle) * effSpeed;
+      o.y += Math.sin(o.angle) * effSpeed;
+
+      const margin = g.size + 2;
+      if(o.x < margin){ o.x = margin; o.angle = Math.PI - o.angle; }
+      if(o.x > W-margin){ o.x = W-margin; o.angle = Math.PI - o.angle; }
+      if(o.y < margin){ o.y = margin; o.angle = -o.angle; }
+      if(o.y > H-margin){ o.y = H-margin; o.angle = -o.angle; }
+
+      // metabolism
+      let cost = BASE_METABOLISM * (g.size*0.55 + effSpeed*effSpeed*1.5) / g.efficiency + FLAT_COST;
+      cost += ARMOR_COST * g.armor * g.size;
+      if(g.mobility < SESSILE_MOBILITY_THRESHOLD){
+        o.energy += SESSILE_REGEN * (1-g.mobility); // photosynthesis/filter-feeding-like passive gain
+      }
+      o.energy -= cost;
+      o.age++;
+
+      // symbiosis: passive gain from being near other organisms
+      if(g.symbiosis > 0.05){
+        let neighbors = 0;
+        for(const other of organisms){
+          if(other === o) continue;
+          const dx = other.x-o.x, dy = other.y-o.y;
+          if(dx*dx+dy*dy < SYMBIOSIS_RADIUS*SYMBIOSIS_RADIUS){
+            neighbors++;
+            if(neighbors >= 5) break;
+          }
+        }
+        if(neighbors > 0){ o.energy += SYMBIOSIS_RATE * g.symbiosis * neighbors; }
+      }
+
+      // eat food
+      if(foodTarget){
+        const dx = foodTarget.x-o.x, dy = foodTarget.y-o.y;
+        if(dx*dx+dy*dy < (g.size+4)*(g.size+4)){
+          const idx = food.indexOf(foodTarget);
+          if(idx >= 0){
+            o.energy = Math.min(o.energy + FOOD_ENERGY, g.reproThreshold*1.8);
+            food.splice(idx, 1);
+          }
+        }
+      }
+
+      // attack prey
+      if(huntTarget && o.attackCooldown <= 0){
+        const dx = huntTarget.x-o.x, dy = huntTarget.y-o.y;
+        const atkRange = g.size + huntTarget.genome.size + 3;
+        if(dx*dx+dy*dy < atkRange*atkRange){
+          const raw = ATTACK_DAMAGE_BASE * (0.55 + g.aggression*0.85);
+          const dmg = raw * (1 - clamp(huntTarget.genome.armor,0,0.9)*0.75);
+          const transfer = Math.min(dmg, huntTarget.energy);
+          huntTarget.energy -= transfer;
+          huntTarget.lastAttackedTick = ticks;
+          o.energy = Math.min(o.energy + transfer*0.75, g.reproThreshold*1.8);
+          o.attackCooldown = ATTACK_COOLDOWN;
+        }
+      }
+
+      // death
+      if(o.energy <= 0 || o.age > o.maxAge){
+        const predated = (o.energy <= 0) && (ticks - o.lastAttackedTick <= 1);
+        const reason = predated ? '捕食' : (o.energy <= 0 ? '餓死' : '寿命');
+        if(o.trackedLineage){
+          trackedDiedTotal++;
+          if(o.id === trackedRootId){
+            addLog(`🔴 追跡中の起点 #${o.id} が死亡しました(${reason})。子孫の追跡は続きます`, 'tracked');
+          } else {
+            addLog(`死亡: #${o.id}(第${o.generation}世代・追跡中の系統) ── ${reason}`, 'tracked');
+          }
+        } else {
+          addLog(`死亡: #${o.id}(第${o.generation}世代) ── ${reason}`, 'death');
+        }
+        organisms.splice(i, 1);
+        continue;
+      }
+
+      // reproduction
+      if(o.energy >= g.reproThreshold && organisms.length + newborns.length < MAX_POP){
+        const childGenome = mutateGenome(g);
+        o.energy *= 0.5;
+        const child = spawnOrganism(
+          childGenome,
+          clamp(o.x + rand(-14,14), 4, W-4),
+          clamp(o.y + rand(-14,14), 4, H-4),
+          o.generation + 1,
+          o.id
+        );
+        child.trackedLineage = o.trackedLineage;
+        newborns.push(child);
+
+        const parentArch = classify(g);
+        const childArch = classify(childGenome);
+        const archChanged = parentArch !== childArch;
+        const leaped = !!childGenome._leaped;
+
+        const notable = ['speed','senseRadius','size','efficiency','armor','aggression','mobility','schooling','symbiosis','elongation','tentacleLength','legs'].some(
+          k => relDiff(g[k], childGenome[k]) > 0.25
+        ) || Math.abs(Math.round(g.segments) - Math.round(childGenome.segments)) >= 1
+          || Math.abs(Math.round(g.tentacleCount) - Math.round(childGenome.tentacleCount)) >= 1
+          || relDiff(g.spikiness+0.05, childGenome.spikiness+0.05) > 0.35;
+
+        if(child.trackedLineage){
+          trackedBornTotal++;
+          if(child.generation > trackedMaxGen) trackedMaxGen = child.generation;
+          if(archChanged){
+            const icon = leaped ? '🔴⚡🦕' : '🔴🦕';
+            addLog(`${icon} 追跡中の系統が分岐: #${child.id}(第${child.generation}世代) が「${ARCHETYPE_LABELS[childArch]}」に 親#${o.id}`, 'tracked');
+          } else {
+            addLog(`🔴 誕生: #${child.id}(第${child.generation}世代・追跡中の系統) 親#${o.id}`, 'tracked');
+          }
+        } else if(archChanged){
+          const icon = leaped ? '⚡🦕' : '🦕';
+          const note = leaped ? '(予想外の突然変異)' : '';
+          addLog(`${icon} 系統分岐: #${child.id}(第${child.generation}世代) が「${ARCHETYPE_LABELS[childArch]}」として現れました${note} 親#${o.id}(${ARCHETYPE_LABELS[parentArch]})`, 'branch');
+        } else if(notable){
+          addLog(`突然変異: #${child.id}(第${child.generation}世代) 親#${o.id} ── 遺伝子が大きく変化`, 'mutation');
+        } else {
+          addLog(`誕生: #${child.id}(第${child.generation}世代) 親#${o.id}`, 'birth');
+        }
+
+        if(child.generation > maxGeneration){
+          maxGeneration = child.generation;
+          addLog(`🧬 世代記録更新: 第${maxGeneration}世代`, 'milestone');
+        }
+      }
+    }
+
+    organisms.push(...newborns);
+
+    // extinction handling
+    if(organisms.length === 0){
+      addLog('⚠ 全個体が死滅しました。タンクを再構築します。', 'system');
+      food = [];
+      seedPopulation(INIT_POP);
+      if(trackedRootId !== null){
+        trackedRootId = null;
+        renderTrackedPanel();
+      }
+      addLog('新しい原始スープから14個体が誕生しました。', 'system');
+    }
+
+    ticks++;
+    if(ticks % EPOCH_INTERVAL === 0){
+      const s = computeStats();
+      addLog(`— tick ${ticks} ・ 個体数${s.pop} ・ 世代記録${maxGeneration} ・ 平均速度${fmt(s.avgSpeed)} ・ 平均感知${fmt(s.avgSense,1)} —`, 'system');
+    }
+  }
+
+  // ---------------- stats ----------------
+  function computeStats(){
+    const n = organisms.length || 1;
+    let sSpeed=0, sSense=0, sSize=0, sEff=0;
+    for(const o of organisms){
+      sSpeed += o.genome.speed;
+      sSense += o.genome.senseRadius;
+      sSize += o.genome.size;
+      sEff += o.genome.efficiency;
+    }
+    return {
+      pop: organisms.length,
+      food: food.length,
+      avgSpeed: sSpeed/n,
+      avgSense: sSense/n,
+      avgSize: sSize/n,
+      avgEff: sEff/n,
+    };
+  }
+
+  function renderStats(){
+    const s = computeStats();
+    statsGridEl.innerHTML = '';
+    const items = [
+      ['個体数', s.pop],
+      ['食料', s.food],
+      ['平均速度', fmt(s.avgSpeed,2)],
+      ['平均サイズ', fmt(s.avgSize,2)],
+      ['平均感知範囲', fmt(s.avgSense,1)],
+      ['平均効率', fmt(s.avgEff,2)],
+    ];
+    for(const [k,v] of items){
+      const cell = document.createElement('div');
+      cell.className = 'stat-cell';
+      cell.innerHTML = `<div class="k">${k}</div><div class="v">${v}</div>`;
+      statsGridEl.appendChild(cell);
+    }
+    tickCounterEl.textContent = 'tick ' + ticks;
+    renderOdometer();
+    renderArchetypeBar();
+    renderTrackedPanel();
+  }
+
+  function renderArchetypeBar(){
+    const counts = {};
+    for(const o of organisms){
+      const a = classify(o.genome);
+      counts[a] = (counts[a]||0) + 1;
+    }
+    archetypeBarEl.innerHTML = Object.keys(ARCHETYPE_LABELS)
+      .filter(k => counts[k])
+      .map(k => `<span class="archetype-pill"><i style="background:${ARCHETYPE_COLORS[k]}"></i>${ARCHETYPE_LABELS[k]} ${counts[k]}</span>`)
+      .join('');
+  }
+
+  function renderTrackedPanel(){
+    if(trackedRootId === null){
+      trackedPanelEl.className = 'tracked-panel inactive';
+      trackedInfoEl.innerHTML = '生物をクリックすると、ここに系統情報が表示されます';
+      return;
+    }
+    const trackedAlive = organisms.filter(o => o.trackedLineage);
+    const aliveCount = trackedAlive.length;
+    const archSet = new Set(trackedAlive.map(o => classify(o.genome)));
+    const diversityText = archSet.size
+      ? [...archSet].map(a => ARCHETYPE_LABELS[a]).join('・')
+      : '(まだ分化していません)';
+    trackedPanelEl.className = 'tracked-panel active';
+    trackedInfoEl.innerHTML =
+      `<span class="tracked-dot"></span>` +
+      `追跡中: <b>#${trackedRootId}</b>(第${trackedFounderGen}世代生まれ) ・ ` +
+      `現存 <b>${aliveCount}</b>体 ・ 到達世代 <b>第${trackedMaxGen}世代</b>` +
+      `<button id="clearTrackBtn" class="danger-ghost" style="margin-left:10px;">解除</button>` +
+      `<br style="line-height:1.4;">分岐した系統: <b>${diversityText}</b> ・ 累計誕生 <b>${trackedBornTotal}</b> / 死亡 <b>${trackedDiedTotal}</b>`;
+    const btn = document.getElementById('clearTrackBtn');
+    if(btn) btn.addEventListener('click', clearTracking);
+  }
+
+  function renderOdometer(){
+    const str = String(maxGeneration).padStart(4, '0');
+    odometerEl.innerHTML = '';
+    for(const ch of str){
+      const d = document.createElement('div');
+      d.className = 'digit';
+      d.textContent = ch;
+      odometerEl.appendChild(d);
+    }
+  }
+
+  // ---------------- render ----------------
+  function render(){
+    ctx.clearRect(0,0,W,H);
+
+    // food
+    for(const f of food){
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, 2.4, 0, Math.PI*2);
+      ctx.fillStyle = '#c8ff5c';
+      ctx.shadowColor = '#c8ff5c';
+      ctx.shadowBlur = 5;
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+
+    // schooling links: faint lines between nearby same-lineage schooling organisms
+    for(let a=0; a<organisms.length; a++){
+      const oa = organisms[a];
+      if(oa.genome.schooling < 0.3) continue;
+      for(let b=a+1; b<organisms.length; b++){
+        const ob = organisms[b];
+        if(ob.genome.schooling < 0.3) continue;
+        const dx = ob.x-oa.x, dy = ob.y-oa.y;
+        const d2 = dx*dx+dy*dy;
+        if(d2 < SCHOOL_LINK_DIST*SCHOOL_LINK_DIST){
+          const hueDiff = Math.abs(((ob.genome.hue-oa.genome.hue+540)%360)-180);
+          if(hueDiff < 28){
+            ctx.strokeStyle = `hsla(${oa.genome.hue},70%,70%,0.14)`;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(oa.x, oa.y);
+            ctx.lineTo(ob.x, ob.y);
+            ctx.stroke();
+          }
+        }
+      }
+    }
+
+    // organisms
+    const nowSec = performance.now()/1000;
+    for(const o of organisms){
+      drawOrganism(o, nowSec);
+    }
+  }
+
+  function drawOrganism(o, nowSec){
+    const g = o.genome;
+    const energyFrac = clamp(o.energy / (g.reproThreshold*1.2), 0.15, 1);
+    const sat = 70 - g.armor*32;
+    const light = 38 + energyFrac*28;
+    const baseR = g.size;
+    const segments = Math.max(3, Math.round(g.segments));
+    const spiki = g.spikiness;
+    const phase = nowSec*0.5 + o.id*0.9; // gentle unique pulse per lineage, independent of sim tick rate
+
+    // body proportions: elongation stretches along the heading axis, independent of size/armor/etc.
+    const lenScale = 1 + g.elongation*2.0;
+    const widScale = 1 - g.elongation*0.38;
+
+    ctx.save();
+    ctx.translate(o.x, o.y);
+    ctx.rotate(o.angle);
+
+    // legs: four simple articulated limbs with a walking swing, for ground/quadruped-leaning genomes
+    if(g.legs > 0.4){
+      const legLen = baseR*(0.5 + (g.legs-0.4)*2.2);
+      const walkPhase = nowSec*4.2 + o.id;
+      ctx.strokeStyle = `hsla(${g.hue}, ${sat}%, ${Math.max(light-12,10)}%, 0.85)`;
+      ctx.lineWidth = Math.max(1, baseR*0.11);
+      const hipXs = [-baseR*0.42*lenScale, baseR*0.4*lenScale];
+      for(const hx of hipXs){
+        for(const side of [-1, 1]){
+          const swing = Math.sin(walkPhase + (hx>0?0:Math.PI) + (side>0?0:Math.PI)) * 0.4;
+          const hipY = side*baseR*widScale*0.75;
+          const kneeX = hx + Math.sin(swing)*legLen*0.35;
+          const kneeY = hipY + Math.cos(swing)*legLen*0.45;
+          const footX = kneeX + Math.sin(swing)*legLen*0.35;
+          const footY = kneeY + Math.cos(swing)*legLen*0.55;
+          ctx.beginPath();
+          ctx.moveTo(hx, hipY);
+          ctx.lineTo(kneeX, kneeY);
+          ctx.lineTo(footX, footY);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // tentacles: wavy trailing arms, count + length driven independently by their own genes
+    const tCount = Math.round(g.tentacleCount);
+    if(tCount > 0 && g.tentacleLength > 0.08){
+      const tLen = baseR*(0.9 + g.tentacleLength*3.6);
+      ctx.strokeStyle = `hsla(${g.hue}, ${sat*0.9}%, ${light}%, 0.6)`;
+      ctx.lineWidth = Math.max(1, baseR*0.1);
+      ctx.lineCap = 'round';
+      for(let t=0; t<tCount; t++){
+        const spread = tCount>1 ? (t/(tCount-1) - 0.5)*1.6 : 0;
+        const baseAngle = Math.PI + spread;
+        const wavePhase = nowSec*2.2 + t*1.4 + o.id*0.6;
+        let px = Math.cos(baseAngle)*baseR*0.55*lenScale;
+        let py = Math.sin(baseAngle)*baseR*widScale*0.55;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        const segs = 5;
+        for(let s=1; s<=segs; s++){
+          const f = s/segs;
+          const wobble = Math.sin(wavePhase + f*4) * tLen*0.16*f;
+          const nx = px + Math.cos(baseAngle)*tLen*f + Math.cos(baseAngle+Math.PI/2)*wobble;
+          const ny = py + Math.sin(baseAngle)*tLen*f*0.7 + Math.sin(baseAngle+Math.PI/2)*wobble;
+          ctx.lineTo(nx, ny);
+        }
+        ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
+    }
+
+    if(g.mobility > 0.2){
+      // tail fin: length reflects speed and mobility
+      const tailLen = 2.5 + g.speed*6.5*g.mobility;
+      ctx.beginPath();
+      ctx.moveTo(-baseR*0.55*lenScale, 0);
+      ctx.lineTo(-baseR*0.55*lenScale - tailLen, -baseR*0.4);
+      ctx.lineTo(-baseR*0.55*lenScale - tailLen*0.65, 0);
+      ctx.lineTo(-baseR*0.55*lenScale - tailLen, baseR*0.4);
+      ctx.closePath();
+      ctx.fillStyle = `hsla(${g.hue}, ${sat*0.85}%, ${light}%, 0.5)`;
+      ctx.fill();
+    } else {
+      // sessile: anchor tendrils instead of a swimming tail
+      ctx.strokeStyle = `hsla(${g.hue}, ${sat}%, ${Math.max(light-8,10)}%, 0.55)`;
+      ctx.lineWidth = 1;
+      for(const off of [-0.6, 0, 0.6]){
+        ctx.beginPath();
+        ctx.moveTo(off*baseR*0.6, baseR*0.6);
+        ctx.quadraticCurveTo(off*baseR*0.9, baseR*1.3, off*baseR*0.5, baseR*1.7);
+        ctx.stroke();
+      }
+    }
+
+    // body: lobed / spiky outline shaped by segments + spikiness genes, stretched by elongation
+    ctx.beginPath();
+    const steps = 26;
+    for(let i=0;i<=steps;i++){
+      const a = (i/steps)*Math.PI*2;
+      const r = baseR * (1 + spiki*Math.cos(segments*a + phase));
+      const px = Math.cos(a)*r*lenScale, py = Math.sin(a)*r*widScale;
+      if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = `hsl(${g.hue}, ${sat}%, ${light}%)`;
+    ctx.shadowColor = `hsl(${g.hue}, 90%, 60%)`;
+    ctx.shadowBlur = 6;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // armor plating
+    if(g.armor > 0.15){
+      ctx.lineWidth = 1 + g.armor*2.4;
+      ctx.strokeStyle = `rgba(200,210,215,${0.25+g.armor*0.5})`;
+      ctx.stroke();
+    }
+
+    // antennae: length reflects the sense-radius gene
+    const antLen = 2.5 + g.senseRadius*0.045;
+    ctx.strokeStyle = `hsla(${g.hue}, 80%, 85%, 0.85)`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(baseR*0.5*lenScale, -baseR*widScale*0.3);
+    ctx.lineTo(baseR*0.5*lenScale+antLen, -baseR*widScale*0.3-antLen*0.5);
+    ctx.moveTo(baseR*0.5*lenScale, baseR*widScale*0.3);
+    ctx.lineTo(baseR*0.5*lenScale+antLen, baseR*widScale*0.3+antLen*0.5);
+    ctx.stroke();
+
+    // predator fangs
+    if(g.aggression > 0.35){
+      ctx.fillStyle = '#ffdede';
+      ctx.beginPath();
+      ctx.moveTo(baseR*0.75*lenScale, -baseR*0.18);
+      ctx.lineTo(baseR*1.15*lenScale, -baseR*0.04);
+      ctx.lineTo(baseR*0.75*lenScale, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(baseR*0.75*lenScale, baseR*0.18);
+      ctx.lineTo(baseR*1.15*lenScale, baseR*0.04);
+      ctx.lineTo(baseR*0.75*lenScale, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // symbiosis aura
+    if(g.symbiosis > 0.4){
+      ctx.beginPath();
+      ctx.setLineDash([3,3]);
+      ctx.arc(0, 0, baseR*Math.max(lenScale,widScale)+5, 0, Math.PI*2);
+      ctx.strokeStyle = 'rgba(127,216,232,0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // tracked-lineage marker: pulsing red ring
+    if(o.trackedLineage){
+      const pulse = 2 + Math.sin(nowSec*3 + o.id)*1.3;
+      ctx.beginPath();
+      ctx.arc(0, 0, baseR*Math.max(lenScale,widScale) + 9 + pulse, 0, Math.PI*2);
+      ctx.strokeStyle = '#ff3b3b';
+      ctx.lineWidth = 2;
+      ctx.shadowColor = '#ff3b3b';
+      ctx.shadowBlur = 9;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    ctx.restore();
+  }
+
+  // ---------------- main loop ----------------
+  let frameCounter = 0;
+  let frameAccumulator = 0;
+  function loop(){
+    if(running){
+      frameAccumulator += simSpeed;
+      while(frameAccumulator >= FRAMES_PER_TICK){
+        tick();
+        frameAccumulator -= FRAMES_PER_TICK;
+      }
+    }
+    render();
+    frameCounter++;
+    if(frameCounter % 6 === 0){ renderStats(); }
+    requestAnimationFrame(loop);
+  }
+
+  // ---------------- controls ----------------
+  playPauseBtn.addEventListener('click', () => {
+    running = !running;
+    playPauseBtn.textContent = running ? '⏸ 一時停止' : '▶ 再生';
+    playPauseBtn.classList.toggle('primary', running);
+  });
+
+  const speeds = [1,2,4,8];
+  speeds.forEach(s => {
+    const b = document.createElement('button');
+    b.textContent = '×' + s;
+    if(s === simSpeed) b.classList.add('active');
+    b.addEventListener('click', () => {
+      simSpeed = s;
+      [...speedGroup.children].forEach(c => c.classList.remove('active'));
+      b.classList.add('active');
+    });
+    speedGroup.appendChild(b);
+  });
+
+  resetBtn.addEventListener('click', () => {
+    organisms = [];
+    food = [];
+    ticks = 0;
+    maxGeneration = 0;
+    nextId = 1;
+    trackedRootId = null;
+    seedPopulation(INIT_POP);
+    logEl.innerHTML = '';
+    logEntryCount = 0;
+    addLog('タンクをリセットしました。新しい原始スープ(14個体)を投入。', 'system');
+    renderTrackedPanel();
+  });
+
+  function selectLineage(o){
+    for(const org of organisms){ org.trackedLineage = false; }
+    o.trackedLineage = true;
+    trackedRootId = o.id;
+    trackedFounderGen = o.generation;
+    trackedMaxGen = o.generation;
+    trackedBornTotal = 1;
+    trackedDiedTotal = 0;
+    trackedStartTick = ticks;
+    addLog(`🔴 系統追跡を開始しました: #${o.id}(第${o.generation}世代)`, 'tracked');
+    renderTrackedPanel();
+  }
+
+  function clearTracking(){
+    for(const org of organisms){ org.trackedLineage = false; }
+    trackedRootId = null;
+    addLog('系統追跡を解除しました。', 'system');
+    renderTrackedPanel();
+  }
+
+  canvas.addEventListener('click', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = W / rect.width;
+    const scaleY = H / rect.height;
+    const x = (e.clientX - rect.left) * scaleX;
+    const y = (e.clientY - rect.top) * scaleY;
+
+    // hit-test: did the click land on an organism?
+    let hit = null, hitD2 = Infinity;
+    for(const o of organisms){
+      const dx = o.x - x, dy = o.y - y;
+      const d2 = dx*dx + dy*dy;
+      const r = o.genome.size*(1+o.genome.elongation) + 10;
+      if(d2 <= r*r && d2 < hitD2){ hit = o; hitD2 = d2; }
+    }
+
+    if(hit){
+      selectLineage(hit);
+    } else {
+      spawnFoodAt(x, y, 9);
+      addLog(`🍽 餌を投下しました (${fmt(x,0)}, ${fmt(y,0)})`, 'feed');
+    }
+  });
+
+  helpBtn.addEventListener('click', () => { helpOverlay.hidden = false; });
+  closeHelp.addEventListener('click', () => { helpOverlay.hidden = true; });
+  helpOverlay.addEventListener('click', (e) => {
+    if(e.target === helpOverlay) helpOverlay.hidden = true;
+  });
+
+  // ---------------- init ----------------
+  seedPopulation(INIT_POP);
+  addLog('観測を開始しました。14個体の原始集団を水槽に投入。', 'system');
+  addLog('遺伝子: 速度・感知範囲・サイズ・代謝効率・繁殖閾値・変異率', 'system');
+  renderStats();
+  helpOverlay.hidden = false;
+  requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>
