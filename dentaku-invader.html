@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>でんたくインベーダー｜NAWOMIDOUゲーム館</title>
+<style>
+ html,body{margin:0;padding:0;background:#191d26;height:100%;overflow:hidden;font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
+ #wrap{height:100%;display:flex;align-items:center;justify-content:center}
+ canvas{display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+</style></head><body>
+<div id="wrap"><canvas id="cv" width="1280" height="720"></canvas></div>
+<script>
+'use strict';
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const W=1280,H=720;
+function fit(){const s=Math.min(innerWidth/W,innerHeight/H);cv.style.width=(W*s)+'px';cv.style.height=(H*s)+'px';}
+addEventListener('resize',fit);fit();
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rnd=(a,b)=>a+Math.random()*(b-a);
+
+// ---------- mode: calc | play | clear | over ----------
+let mode='calc';
+let score=0,hi=+(localStorage.getItem('dentakuHi')||0),lives=3,level=1;
+let aim=0; // 0-9, 10=UFO
+let invaders=[],spawned=0,killed=0,shots=24,hitSum=0,ufoPending=false,mash=0;
+let stepT=0,spawnT=0,msg='',msgT=0,shake=0,flash=0,slowmo=0,elapsed=0;
+let particles=[],popups=[],rings=[],rockets=[],fwQueue=[];
+const PER_LEVEL=24, SLOTS=15;
+function stepInterval(){return Math.max(.36,1.0-(level-1)*.09);}
+function spawnInterval(){return Math.max(.8,1.45-(level-1)*.11);}
+function reset(all){
+  if(all){score=0;lives=3;level=1;}
+  invaders=[];spawned=0;killed=0;shots=PER_LEVEL;hitSum=0;ufoPending=false;mash=0;
+  stepT=0;spawnT=.4;aim=0;particles=[];popups=[];rings=[];msg='';msgT=0;
+}
+function startGame(){reset(true);mode='play';startBgm();say('LEVEL 1  数字を合わせて撃て！');}
+function toCalc(){mode='calc';say('');}
+function say(t){msg=t;msgT=2.4;}
+
+// ---------- calculator ----------
+let calc={disp:'0',acc:null,op:null,fresh:true,expr:''};
+function calcFmt(n){
+  if(!isFinite(n))return 'Error';
+  let s=String(Math.round(n*1e10)/1e10);
+  if(s.length>16)s=n.toExponential(8);
+  return s;
+}
+function calcInput(d){
+  if(calc.disp==='Error'||calc.fresh){calc.disp=d;calc.fresh=false;}
+  else if(calc.disp.replace(/[-.]/g,'').length<14)calc.disp=(calc.disp==='0'?d:calc.disp+d);
+}
+function calcDot(){if(calc.fresh){calc.disp='0.';calc.fresh=false;}else if(!calc.disp.includes('.'))calc.disp+='.';}
+function calcApply(a,b,op){return op==='+'?a+b:op==='-'?a-b:op==='×'?a*b:op==='÷'?(b===0?NaN:a/b):b;}
+function calcOp(op){
+  const cur=parseFloat(calc.disp);
+  if(calc.acc!==null&&calc.op&&!calc.fresh){
+    const r=calcApply(calc.acc,cur,calc.op);calc.acc=r;calc.disp=calcFmt(r);
+  }else calc.acc=cur;
+  calc.op=op;calc.fresh=true;calc.expr=calcFmt(calc.acc)+' '+op;
+}
+function calcEq(){
+  if(calc.acc===null||!calc.op)return;
+  const cur=parseFloat(calc.disp),r=calcApply(calc.acc,cur,calc.op);
+  calc.expr=calcFmt(calc.acc)+' '+calc.op+' '+calcFmt(cur)+' =';
+  calc.disp=calcFmt(r);calc.acc=null;calc.op=null;calc.fresh=true;
+}
+function calcAC(){calc={disp:'0',acc:null,op:null,fresh:true,expr:''};}
+function calcKey(k){
+  if(k>='0'&&k<='9')calcInput(k);
+  else if(k==='.')calcDot();
+  else if(k==='AC')calcAC();
+  else if(k==='C'){calc.disp='0';calc.fresh=true;}
+  else if(k==='⌫'){if(!calc.fresh){calc.disp=calc.disp.length>1?calc.disp.slice(0,-1):'0';if(calc.disp==='-')calc.disp='0';}}
+  else if(k==='+/-'){if(calc.disp!=='0')calc.disp=calc.disp.startsWith('-')?calc.disp.slice(1):'-'+calc.disp;}
+  else if(k==='%'){calc.disp=calcFmt(parseFloat(calc.disp)/100);calc.fresh=true;}
+  else if(k==='=')calcEq();
+  else calcOp(k);
+  tone(660,.04,'square',.02);
+}
+
+// ---------- audio ----------
+let AC=null,bgmOn=true,bgmTimer=null,noteI=0;
+function audio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC;}
+function tone(f,d,type,v,slide){const ac=audio();if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();
+  o.type=type||'square';o.frequency.value=f;if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,slide),ac.currentTime+d);
+  g.gain.setValueAtTime(v||.05,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);
+  o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d);}
+function noise(d,v){const ac=audio();if(!ac)return;const n=ac.sampleRate*d,b=ac.createBuffer(1,n,ac.sampleRate),ch=b.getChannelData(0);
+  for(let i=0;i<n;i++)ch[i]=(Math.random()*2-1)*(1-i/n);
+  const s=ac.createBufferSource();s.buffer=b;const g=ac.createGain();g.gain.value=v||.12;
+  const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=1800;
+  s.connect(f).connect(g).connect(ac.destination);s.start();}
+const BASS=[110,0,110,0,131,0,110,0,98,0,98,0,147,0,131,0];
+const ARP=[440,554,659,880,659,554,440,554,392,494,587,784,587,494,659,880];
+function startBgm(){audio();if(bgmTimer||!AC)return;
+  bgmTimer=setInterval(()=>{if(!bgmOn||mode!=='play')return;
+    const i=noteI++%16;if(BASS[i])tone(BASS[i],.16,'triangle',.055);
+    if(i%2===0)tone(ARP[i],.11,'square',.016);},214);}
+function se(name){
+  if(name==='aim')tone(880,.05,'square',.03);
+  else if(name==='fire')tone(1200,.14,'sawtooth',.04,180);
+  else if(name==='hit'){noise(.25,.16);tone(520,.2,'square',.05,90);setTimeout(()=>tone(1046,.16,'square',.045),40);}
+  else if(name==='miss')tone(160,.18,'square',.04,90);
+  else if(name==='ufo'){[660,880,1100,1320,1760].forEach((f,i)=>setTimeout(()=>tone(f,.18,'square',.05),i*70));noise(.5,.2);}
+  else if(name==='hurt'){noise(.4,.2);tone(220,.4,'sawtooth',.06,55);}
+  else if(name==='clear'){[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.22,'square',.05),i*110));}
+  else if(name==='over'){[392,330,262,196].forEach((f,i)=>setTimeout(()=>tone(f,.3,'triangle',.06),i*170));}
+}
+
+// ---------- effects / geometry ----------
+const LCD={x:40,y:78,w:1200,h:238};
+function slotX(pos){return 252+pos*64;} // slots 0..14 -> 252..1148
+const DIGIT_Y=LCD.y+158;
+function burst(x,y,colors,n,pow){if(particles.length>1100)particles.splice(0,particles.length-1100);
+  for(let i=0;i<n;i++){const a=rnd(0,Math.PI*2),s=rnd(.25,1)*(pow||300);
+    particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-90,life:rnd(.45,1.15),t:0,
+      c:colors[(Math.random()*colors.length)|0],r:rnd(2,7),g:520,
+      shape:Math.random()<.35?'rect':'dot',rot:rnd(0,6.28),vr:rnd(-12,12)});}
+}
+function sparks(x,y,colors,n,pow){if(particles.length>1100)particles.splice(0,particles.length-1100);
+  for(let i=0;i<n;i++){const a=rnd(0,Math.PI*2),s=rnd(.6,1.15)*(pow||620);
+    particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rnd(.25,.6),t:0,
+      c:colors[(Math.random()*colors.length)|0],r:2.4,g:180,shape:'spark',rot:0,vr:0});}
+}
+const FW_COLORS=['#ff4fa3','#ffe93f','#3fd0ff','#9dff57','#b78bff','#ff7a3f','#ffffff'];
+function launchFireworks(n){
+  for(let i=0;i<n;i++)fwQueue.push({t:i*.22+rnd(0,.1),
+    x:rnd(LCD.x+140,LCD.x+LCD.w-140),ty:rnd(LCD.y+34,LCD.y+118),
+    c:FW_COLORS[(Math.random()*FW_COLORS.length)|0]});
+}
+function bigExplosion(x,y,scale){
+  const k=scale||1;
+  burst(x,y,['#fff3b0','#ffcf3f','#ff7a3f','#ff4f4f','#ffffff'],Math.round(58*k),640*k);
+  burst(x,y,['#3fd0ff','#ff4fa3','#9dff57','#b78bff'],Math.round(30*k),470*k);
+  sparks(x,y,['#ffe93f','#ffffff','#ff9d2e'],Math.round(24*k),900*k);
+  ring(x,y,'#ff9d2e');ring(x,y,'#ff4f4f');if(k>1)ring(x,y,'#3fd0ff');
+  flash=Math.max(flash,Math.min(.5,.3*k));shake=Math.max(shake,3.5*k);
+  noise(.3,.13);tone(90,.35,'sine',.08,38);
+}
+function popup(x,y,text,c,big){popups.push({x,y,text,c:c||'#123',t:0,big:!!big});}
+function ring(x,y,c){rings.push({x,y,t:0,c});}
+
+// ---------- game logic ----------
+function spawn(){
+  if(ufoPending){
+    if(invaders.some(v=>v.pos>SLOTS-1.2))return;
+    invaders.push({ufo:true,pos:SLOTS-1});ufoPending=false;
+    say('UFOが列の後ろに出現！ どの数字でも撃てば300点');
+    tone(1560,.3,'sine',.04,780);return;
+  }
+  if(spawned>=PER_LEVEL)return;
+  if(invaders.some(v=>v.pos>SLOTS-1.2))return;
+  invaders.push({d:(Math.random()*10)|0,pos:SLOTS-1});
+  spawned++;
+}
+function fire(){
+  if(mode!=='play')return;
+  if(shots<=0){se('miss');say('弾切れ！ 0を20回連打で補充（'+mash+'/20）');return;}
+  shots--;se('fire');
+  // 間違った数字でも先頭のインベーダーは倒せる。
+  // UFOは「照準（砲台）の数字＋インベーダーの数字＝10」で撃ったときだけ出現する。
+  let best=null;
+  for(const v of invaders)if(!best||v.pos<best.pos)best=v;
+  if(!best){se('miss');popup(700,DIGIT_Y-80,'MISS','#7a2b2b');checkEnd();return;}
+  if(best.ufo){invaders.splice(invaders.indexOf(best),1);killUfo(best);checkEnd();return;}
+  invaders.splice(invaders.indexOf(best),1);killed++;
+  const pts=10+Math.round(best.pos)*10;score+=pts;
+  const matched=(aim+best.d===10);
+  const x=slotX(best.pos),y=DIGIT_Y-34;
+  if(matched){
+    ufoPending=true;
+    bigExplosion(x,y,0.85);
+    launchFireworks(1);
+    popup(x,y-56,'合計10！ +'+pts,'#c2187a',true);
+    se('hit');
+  }else{
+    bigExplosion(x,y,0.55);
+    popup(x,y-50,'+'+pts,'#0b5d2a',pts>=90);
+    se('hit');
+  }
+  checkEnd();
+}
+function killUfo(ent){
+  const x=slotX(ent.pos),y=DIGIT_Y-40;score+=300;shots+=1;
+  bigExplosion(x,y,1.1);
+  launchFireworks(4);
+  flash=.5;shake=6;slowmo=.3;
+  popup(x,y+26,'UFO +300','#c2187a',true);
+  say('UFO撃墜！ +300点　弾+1発');se('ufo');
+}
+function breach(v){
+  invaders.splice(invaders.indexOf(v),1);
+  if(v.ufo){say('UFOに逃げられた…');checkEnd();return;}
+  lives--;killed++;
+  burst(196,DIGIT_Y-34,['#ff4f4f','#ffb03f','#ffffff'],56,380);
+  flash=.7;shake=12;se('hurt');
+  say(lives>0?'突破された！ 残りライフ '+lives:'突破された！');
+  checkEnd();
+}
+function checkEnd(){
+  if(mode!=='play')return;
+  if(lives<=0){mode='over';se('over');saveHi();return;}
+  if(killed>=PER_LEVEL&&invaders.length===0){
+    score+=shots*5;mode='clear';se('clear');saveHi();launchFireworks(4);
+    say('LEVEL '+level+' クリア！ 残弾ボーナス +'+(shots*5));
+  }
+}
+function saveHi(){if(score>hi){hi=score;localStorage.setItem('dentakuHi',hi);}}
+function mashZero(){
+  if(mode!=='play'||shots>0)return;
+  mash++;tone(500+mash*30,.05,'square',.035);
+  if(mash>=20){mash=0;shots=Math.max(1,PER_LEVEL-killed);
+    say('補充完了！ 弾'+shots+'発');tone(880,.15,'square',.045);
+    setTimeout(()=>tone(1320,.18,'square',.045),90);}
+  else say('0連打で補充！ '+mash+'/20');
+}
+function nextLevel(){level++;reset(false);mode='play';say('LEVEL '+level+'  速くなるぞ！');}
+function update(dt){
+  elapsed+=dt;
+  if(msgT>0)msgT-=dt;
+  if(flash>0)flash=Math.max(0,flash-dt*2.2);
+  if(shake>0)shake=Math.max(0,shake-dt*46);
+  for(const q of fwQueue)q.t-=dt;
+  for(const q of fwQueue.filter(q=>q.t<=0)){
+    rockets.push({x:q.x,y:LCD.y+LCD.h-6,ty:q.ty,c:q.c,vy:-rnd(520,680)});
+    tone(rnd(700,1000),.35,'sine',.025,1800);
+  }
+  fwQueue=fwQueue.filter(q=>q.t>0);
+  for(const r of rockets){r.y+=r.vy*dt;
+    particles.push({x:r.x+rnd(-2,2),y:r.y+8,vx:rnd(-24,24),vy:rnd(30,90),life:.4,t:0,
+      c:'#ffe9a8',r:2,g:60,shape:'dot',rot:0,vr:0});
+    if(r.y<=r.ty){r.dead=true;
+      burst(r.x,r.y,[r.c,'#ffffff',r.c],52,500);
+      sparks(r.x,r.y,[r.c,'#ffffff'],16,640);
+      ring(r.x,r.y,r.c);noise(.5,.2);tone(80,.55,'sine',.13,36);
+      flash=Math.max(flash,.4);shake=Math.max(shake,6);
+    }}
+  rockets=rockets.filter(r=>!r.dead);
+  for(const p of particles){p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=p.g*dt;p.rot+=p.vr*dt;
+    p.vx*=(1-.9*dt);}
+  particles=particles.filter(p=>p.t<p.life);
+  for(const p of popups){p.t+=dt;p.y-=48*dt;}
+  popups=popups.filter(p=>p.t<1.05);
+  for(const r of rings)r.t+=dt;
+  rings=rings.filter(r=>r.t<.55);
+  if(mode!=='play')return;
+  if(slowmo>0){slowmo-=dt;dt*=.35;}
+  spawnT-=dt;
+  if(spawnT<=0){spawn();spawnT=spawnInterval();}
+  stepT+=dt;
+  if(stepT>=stepInterval()){
+    stepT=0;
+    for(const v of invaders)v.pos-=1;
+    for(const v of invaders.filter(v=>v.pos<0))breach(v);
+  }
+}
+
+// ---------- drawing ----------
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function segDigit(x,y,d,size,color,alpha){
+  ctx.save();ctx.globalAlpha=alpha==null?1:alpha;
+  ctx.font='700 '+size+'px "Courier New",monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=6;
+  ctx.fillText(String(d),x,y);ctx.restore();
+}
+function drawUfo(x,y,s,t){
+  ctx.save();ctx.translate(x,y+Math.sin(t*5)*2.5);ctx.scale(s,s);
+  const grd=ctx.createLinearGradient(0,8,0,52);
+  grd.addColorStop(0,'rgba(255,233,63,.55)');grd.addColorStop(1,'rgba(255,233,63,0)');
+  ctx.fillStyle=grd;ctx.beginPath();ctx.moveTo(-10,8);ctx.lineTo(10,8);ctx.lineTo(23,52);ctx.lineTo(-23,52);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#9fe8ff';ctx.beginPath();ctx.arc(0,-4,14,Math.PI,0);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#2b6cb0';ctx.beginPath();ctx.arc(0,-9,6,0,7);ctx.fill();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-2,-11,2,0,7);ctx.arc(2.5,-11,2,0,7);ctx.fill();
+  const body=ctx.createLinearGradient(0,-6,0,13);
+  body.addColorStop(0,'#e8eef7');body.addColorStop(.55,'#8fa6bf');body.addColorStop(1,'#4a5f7d');
+  ctx.fillStyle=body;ctx.beginPath();ctx.ellipse(0,4,33,11,0,0,7);ctx.fill();
+  ctx.strokeStyle='#31435f';ctx.lineWidth=1.6;ctx.stroke();
+  const cols=['#ff4fa3','#ffe93f','#3fd0ff','#9dff57'];
+  for(let i=0;i<7;i++){const lx=-26+i*8.7,ly=7.5+Math.sin(i/6*Math.PI)*3.6;
+    ctx.fillStyle=cols[(i+((t*6)|0))%4];ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=9;
+    ctx.beginPath();ctx.arc(lx,ly,2.8,0,7);ctx.fill();}
+  ctx.restore();
+}
+const KEYS=[];
+function key(x,y,w,h,label,sub,action,hot){
+  KEYS.push({x,y,w,h,action});
+  ctx.save();
+  ctx.fillStyle=hot?'#ffd23f':'#2e3442';rr(x,y,w,h,10);ctx.fill();
+  ctx.strokeStyle=hot?'#b8860b':'#12161f';ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle=hot?'#3a2c00':'#e8ecf4';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='700 '+(label.length>3?19:label.length>1?23:27)+'px sans-serif';
+  ctx.fillText(label,x+w/2,y+h/2-(sub?9:0));
+  if(sub){ctx.font='700 12px sans-serif';ctx.fillStyle=hot?'#7a5c00':'#93a5bd';ctx.fillText(sub,x+w/2,y+h/2+17);}
+  ctx.restore();
+}
+function draw(){
+  KEYS.length=0;
+  ctx.save();
+  if(shake>0)ctx.translate(rnd(-shake,shake),rnd(-shake,shake));
+  const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#232936');bg.addColorStop(1,'#141822');
+  ctx.fillStyle=bg;ctx.fillRect(-20,-20,W+40,H+40);
+  const body=ctx.createLinearGradient(0,16,0,704);
+  body.addColorStop(0,'#d7dde6');body.addColorStop(.5,'#aeb9c8');body.addColorStop(1,'#8d9bb0');
+  ctx.fillStyle=body;rr(18,14,1244,692,26);ctx.fill();
+  ctx.strokeStyle='#5b6a80';ctx.lineWidth=3;ctx.stroke();
+  ctx.fillStyle='#31435f';ctx.font='700 21px sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
+  ctx.fillText('NAWOMIDOU  GAME CALCULATOR',42,46);
+  ctx.textAlign='right';ctx.font='700 16px sans-serif';ctx.fillStyle='#5b6a80';
+  ctx.fillText('でんたくインベーダー　'+(mode==='calc'?'電卓モード':'ゲームモード'),1238,46);
+  // LCD
+  const lcd=ctx.createLinearGradient(0,LCD.y,0,LCD.y+LCD.h);
+  lcd.addColorStop(0,'#cfe3c8');lcd.addColorStop(1,'#a9c79b');
+  ctx.fillStyle=lcd;rr(LCD.x,LCD.y,LCD.w,LCD.h,12);ctx.fill();
+  ctx.strokeStyle='#4c5b46';ctx.lineWidth=3;ctx.stroke();
+  ctx.save();rr(LCD.x,LCD.y,LCD.w,LCD.h,12);ctx.clip();
+  if(mode==='calc'){
+    ctx.fillStyle='rgba(23,48,31,.55)';ctx.font='700 30px "Courier New",monospace';ctx.textAlign='right';
+    ctx.fillText(calc.expr||'でんたくインベーダー　GAMEキーでゲーム開始',LCD.x+LCD.w-36,LCD.y+52);
+    ctx.fillStyle='#17301f';ctx.font='700 118px "Courier New",monospace';
+    ctx.shadowColor='rgba(23,48,31,.4)';ctx.shadowBlur=4;
+    ctx.fillText(calc.disp,LCD.x+LCD.w-36,LCD.y+168);ctx.shadowBlur=0;
+    ctx.textAlign='left';ctx.font='700 19px sans-serif';ctx.fillStyle='rgba(23,48,31,.65)';
+    ctx.fillText('ふつうの電卓として使えます（キー入力OK）',LCD.x+36,LCD.y+LCD.h-28);
+  }else{
+    for(let i=0;i<SLOTS;i++)segDigit(slotX(i),DIGIT_Y-34,'8',66,'rgba(30,50,35,.10)');
+    ctx.strokeStyle='rgba(190,40,40,.75)';ctx.lineWidth=3;ctx.setLineDash([8,7]);
+    ctx.beginPath();ctx.moveTo(206,LCD.y+10);ctx.lineTo(206,LCD.y+LCD.h-10);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='rgba(150,30,30,.9)';ctx.font='700 13px sans-serif';ctx.textAlign='center';
+    ctx.fillText('防衛ライン',206,LCD.y+LCD.h-16);
+    ctx.fillStyle='rgba(255,255,255,.35)';rr(62,LCD.y+44,104,128,10);ctx.fill();
+    ctx.strokeStyle='#31435f';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle='#31435f';ctx.font='700 15px sans-serif';ctx.fillText('AIM 照準',114,LCD.y+28);
+    segDigit(114,LCD.y+112,aim,84,'#17301f');
+    for(const v of invaders){
+      if(v.ufo)drawUfo(slotX(v.pos),DIGIT_Y-40,1.35,elapsed);
+      else if(v.pos<=1&&((elapsed*4)|0)%2===0)segDigit(slotX(v.pos),DIGIT_Y-34,v.d,68,'#c81e1e');
+      else segDigit(slotX(v.pos),DIGIT_Y-34,v.d,68,'#17301f');
+    }
+  }
+  ctx.restore();
+  ctx.save();rr(LCD.x,LCD.y,LCD.w,LCD.h,12);ctx.clip();
+    for(const r of rings){ctx.save();ctx.globalAlpha=1-r.t/.55;ctx.strokeStyle=r.c;ctx.lineWidth=6*(1-r.t/.55)+1;
+      ctx.beginPath();ctx.arc(r.x,r.y,14+r.t*240,0,7);ctx.stroke();ctx.restore();}
+    for(const r of rockets){ctx.save();ctx.fillStyle='#fff';
+      ctx.beginPath();ctx.arc(r.x,r.y,3.4,0,7);ctx.fill();ctx.restore();}
+    for(const p of particles){ctx.save();ctx.globalAlpha=Math.max(0,1-p.t/p.life);ctx.fillStyle=p.c;
+      ctx.strokeStyle=p.c;
+      if(p.shape==='spark'){ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(p.x,p.y);
+        ctx.lineTo(p.x-p.vx*.035,p.y-p.vy*.035);ctx.stroke();}
+      else if(p.shape==='rect'){ctx.translate(p.x,p.y);ctx.rotate(p.rot);
+        ctx.fillRect(-p.r,-p.r*.55,p.r*2,p.r*1.1);}
+      else{ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();}
+      ctx.restore();}
+    for(const p of popups){ctx.save();ctx.globalAlpha=1-p.t/1.05;ctx.fillStyle=p.c;
+      ctx.font='900 '+(p.big?42:27)+'px sans-serif';ctx.textAlign='center';
+      ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=5;ctx.strokeText(p.text,p.x,p.y);ctx.fillText(p.text,p.x,p.y);ctx.restore();}
+    if(flash>0){ctx.fillStyle='rgba(255,255,240,'+(flash*.4)+')';ctx.fillRect(LCD.x,LCD.y,LCD.w,LCD.h);}
+  ctx.restore();
+  // HUD
+  ctx.fillStyle='#22304a';ctx.font='700 20px sans-serif';ctx.textAlign='left';
+  if(mode!=='calc'){
+    ctx.fillText('SCORE '+score,42,344);
+    ctx.fillText('HI '+hi,300,344);
+    ctx.fillText('LEVEL '+level,470,344);
+    ctx.fillText('残り '+(PER_LEVEL-killed),620,344);
+    ctx.fillText(shots<=0?'弾切れ 0連打 '+mash+'/20':'弾 '+shots,740,344);
+    const frontEnt=invaders.length?[...invaders].sort((a,b)=>a.pos-b.pos)[0]:null;
+    const front=frontEnt&&!frontEnt.ufo?frontEnt.d:null;
+    ctx.fillStyle=(front!==null&&aim+front===10)||(frontEnt&&frontEnt.ufo)?'#c2187a':'#22304a';
+    ctx.fillText(frontEnt&&frontEnt.ufo?'先頭はUFO！ どの数字でも300点':front===null?'照準+先頭＝10でUFO':'照準'+aim+'＋先頭'+front+'＝'+(aim+front)+(aim+front===10?'　UFOだ！':'（10でUFO）'),850,344);
+    ctx.fillStyle='#22304a';
+    ctx.textAlign='right';ctx.fillText('♥'.repeat(Math.max(0,lives)),1238,344);
+  }else{
+    ctx.fillText('電卓モード：数字と演算子で計算できます。GAMEキーでインベーダー開始。',42,344);
+  }
+  if(msgT>0&&mode!=='calc'){ctx.textAlign='center';ctx.font='900 24px sans-serif';ctx.fillStyle='#8a1c5c';
+    ctx.fillText(msg,W/2,376);}
+  // ---- keypad ----
+  const inGame=mode!=='calc';
+  const numAction=d=>()=>{if(inGame){aim=d;se('aim');}else calcKey(String(d));};
+  const KH=52,KY=i=>396+i*60;
+  key(42,KY(0),104,KH,'AC','',()=>{if(inGame)toCalc();else calcKey('AC');},false);
+  key(158,KY(0),104,KH,'C','',()=>{if(!inGame)calcKey('C');},false);
+  key(274,KY(0),104,KH,'%','',()=>{if(!inGame)calcKey('%');},false);
+  key(390,KY(0),104,KH,'÷','',()=>{if(!inGame)calcKey('÷');},false);
+  key(560,396,300,112,'.',inGame?'AIM 照準を変える':'小数点',()=>{if(inGame){aim=(aim+1)%10;se('aim');}else calcKey('.');},false);
+  key(884,396,354,112,'+',inGame?'FIRE 発射（Enter）':'たし算',()=>{if(inGame)fire();else calcKey('+');},inGame);
+  const rows=[['7','8','9','×'],['4','5','6','-'],['1','2','3','+']];
+  rows.forEach((row,r)=>row.forEach((n,c)=>{
+    const x=42+c*116,y=KY(r+1);
+    if(n>='0'&&n<='9')key(x,y,104,KH,n,'',numAction(+n),inGame&&aim===+n);
+    else key(x,y,104,KH,n,'',()=>{if(!inGame)calcKey(n);},false);
+  }));
+  key(42,KY(4),220,KH,'0',inGame&&shots<=0?'連打で補充':'',()=>{if(inGame){aim=0;mashZero();}else calcKey('0');},inGame&&aim===0);
+  key(274,KY(4),104,KH,'.','',()=>{if(inGame){aim=(aim+1)%10;se('aim');}else calcKey('.');},false);
+  key(390,KY(4),104,KH,'=','',()=>{if(!inGame)calcKey('=');},false);
+  key(560,520,140,72,'UFO','合計10で出現',()=>{if(inGame)say('照準＋先頭＝10で撃つとUFOが列に並ぶ。UFOはどの数字でも300点');},false);
+  key(712,520,148,72,'M','BGM '+(bgmOn?'ON':'OFF'),()=>{bgmOn=!bgmOn;},false);
+  key(884,520,354,172,inGame?'CALC':'▶ GAME',inGame?'電卓に戻る':'ゲーム開始',
+      ()=>{audio();if(mode==='calc')startGame();else if(mode==='clear')nextLevel();else toCalc();},!inGame);
+  ctx.fillStyle='#43536b';ctx.font='700 15px sans-serif';ctx.textAlign='left';
+  ctx.font='700 14px sans-serif';
+  ctx.fillText(inGame?'操作： .=AIM　Enter / +=FIRE　数字=直接照準　M=BGM　Esc=電卓へ'
+                       :'操作： Enter（=）・Backspace・Esc（AC）／ Gでゲーム',560,640);
+  // clear / over overlay
+  if(mode==='clear'||mode==='over'){
+    ctx.fillStyle='rgba(10,16,28,.55)';ctx.fillRect(0,0,W,H);
+    ctx.textAlign='center';
+    ctx.fillStyle='#ffe93f';ctx.font='900 58px sans-serif';
+    ctx.shadowColor='#ff9d2e';ctx.shadowBlur=20;
+    ctx.fillText(mode==='clear'?'LEVEL CLEAR!':'GAME OVER',W/2,300);ctx.shadowBlur=0;
+    ctx.fillStyle='#fff';ctx.font='700 24px sans-serif';
+    ctx.fillText('スコア '+score+'　ハイスコア '+hi,W/2,356);
+    ctx.fillText(mode==='clear'?'Enter / GAMEキーで次のレベルへ':'Enter / GAMEキーでもう一度　Escで電卓へ',W/2,398);
+  }
+  ctx.restore();
+}
+
+// ---------- input ----------
+function press(x,y){
+  audio();
+  for(const k of KEYS)if(x>=k.x&&x<=k.x+k.w&&y>=k.y&&y<=k.y+k.h){k.action();return;}
+  if(mode==='play'&&x>=LCD.x&&x<=LCD.x+LCD.w&&y>=LCD.y&&y<=LCD.y+LCD.h)fire();
+}
+cv.addEventListener('pointerdown',e=>{
+  const r=cv.getBoundingClientRect();
+  press((e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H);
+});
+addEventListener('keydown',e=>{
+  const k=e.key;audio();
+  if(mode==='calc'){
+    if(k>='0'&&k<='9')calcKey(k);
+    else if(k==='.')calcKey('.');
+    else if(k==='+')calcKey('+');
+    else if(k==='-')calcKey('-');
+    else if(k==='*'||k==='x')calcKey('×');
+    else if(k==='/'){calcKey('÷');e.preventDefault();}
+    else if(k==='Enter'||k==='='){calcKey('=');e.preventDefault();}
+    else if(k==='Backspace'){calcKey('⌫');e.preventDefault();}
+    else if(k==='Escape')calcKey('AC');
+    else if(k==='%')calcKey('%');
+    else if(k==='g'||k==='G')startGame();
+    return;
+  }
+  if(k==='Escape'){toCalc();return;}
+  if(k==='Enter'){if(mode==='clear')nextLevel();else if(mode==='over')startGame();else if(mode==='play')fire();e.preventDefault();return;}
+  if(mode!=='play')return;
+  if(k>='0'&&k<='9'){aim=+k;se('aim');if(k==='0')mashZero();}
+  else if(k==='.'||k===' '||k==='ArrowLeft'){aim=(aim+1)%10;se('aim');e.preventDefault();}
+  else if(k==='+'||k==='='||k==='ArrowRight'){fire();e.preventDefault();}
+  else if(k==='u'||k==='U'||k==='n'||k==='N'){say('照準＋先頭＝10で撃つとUFOが列に並ぶ。UFOはどの数字でも300点');}
+  else if(k==='m'||k==='M')bgmOn=!bgmOn;
+});
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  update(dt);draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+window.__DENTAKU={get mode(){return mode;},get score(){return score;},get lives(){return lives;},
+  get level(){return level;},get invaders(){return invaders;},get ufo(){return invaders.find(v=>v.ufo)||null;},
+  get aim(){return aim;},get shots(){return shots;},get mash(){return mash;},mashZero,get killed(){return killed;},
+  get calcDisp(){return calc.disp;},get hitSum(){return hitSum;},calcKey,start:startGame,toCalc,fire,nextLevel,
+  setAim(v){aim=v;},forceUfo(){invaders.push({ufo:true,pos:9});},update,draw};
+</script></body></html>
