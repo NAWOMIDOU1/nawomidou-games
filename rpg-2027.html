@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>シンプル迷宮RPG 2027 EDITION｜NAWOMIDOUゲーム館</title>
+    <style>
+        body {
+            font-family: 'MS Gothic', 'MS PGothic', sans-serif;
+            background-color: #000;
+            color: #0f0;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center; /* 中央揃え */
+        }
+        .title {
+            color: #0f0;
+            font-size: 24px;
+            margin-bottom: 20px;
+        }
+        .game-container {
+            display: flex;
+            max-width: 1000px; /* 最大幅を設定 */
+            width: 100%;      /* コンテナの幅を100%に */
+            margin: 0 auto;   /* 左右中央揃え */
+            gap: 20px;
+        }
+        .left-panel {
+            width: 60%; /* 左パネルの幅 */
+            border: 2px solid #0f0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+        .right-panel {
+            width: 40%; /* 右パネルの幅 */
+            border: 2px solid #0f0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+        .map-display {
+            font-family: monospace;
+            white-space: pre;
+            font-size: 18px; /* マップの文字サイズ調整 */
+            line-height: 1.1; /* 行間調整 */
+            margin-bottom: 15px;
+            padding: 10px;
+            background-color: #001100;
+            border: 1px solid #0f0; /* マップ表示にも枠線 */
+            overflow: hidden; /* マップ表示のオーバーフローを隠す */
+        }
+        .message-area {
+            height: 300px; /* メッセージエリアの高さを調整 */
+            overflow-y: auto;
+            margin-bottom: 15px;
+            padding: 10px;
+            border: 1px solid #0f0;
+            background-color: #001100;
+            flex-grow: 1; /* 右パネル内で可能な限り高さを取る */
+        }
+        .status-area {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px 20px; /* 縦横のギャップ調整 */
+            margin-bottom: 15px;
+            padding: 10px;
+            border: 1px solid #0f0;
+            background-color: #001100;
+        }
+        .status-area div {
+             /* margin-right: 15px; */ /* gapで指定するので不要に */
+        }
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr); /* 3列均等 */
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        button {
+            background-color: #001100;
+            color: #0f0;
+            border: 1px solid #0f0;
+            padding: 10px;
+            cursor: pointer;
+            font-family: 'MS Gothic', 'MS PGothic', sans-serif;
+        }
+        button:hover {
+            background-color: #002200;
+        }
+        button:disabled { /* 操作不可時のスタイル */
+            color: #050;
+            border-color: #050;
+            cursor: not-allowed;
+        }
+        .action-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .hidden {
+            display: none;
+        }
+        .event-area { /* イベントエリア用のクラス */
+             margin-top: 15px; /* メッセージエリアとの間隔 */
+             border: 1px solid #0f0;
+             padding: 10px;
+             background-color: #001100;
+        }
+        .event-text { /* イベントテキスト用のクラス */
+            margin-bottom: 10px;
+            min-height: 50px; /* 最低限の高さを確保 */
+            white-space: pre-wrap; /* 改行を反映 */
+        }
+        .event-options button {
+            display: block;
+            width: 100%;
+            margin-bottom: 5px;
+        }
+         .event-options button:last-child {
+             margin-bottom: 0;
+         }
+
+        /* 2027 visual refresh */
+        :root { color-scheme: dark; --bg:#080b16; --panel:#11182a; --line:#273751; --cyan:#62f4e5; --blue:#74a7ff; --text:#e8f2ff; --muted:#91a5c2; }
+        * { box-sizing:border-box; }
+        body { min-height:100vh; font-family:Inter,"Segoe UI",Meiryo,sans-serif; background:radial-gradient(ellipse at 50% -18%,#203552 0,transparent 52%),var(--bg); color:var(--text); padding:clamp(14px,3vw,36px); }
+        .masthead { width:min(1100px,100%); margin:0 auto 22px; }
+        .eyebrow { color:var(--cyan); font-size:11px; letter-spacing:.2em; font-weight:700; margin-bottom:8px; }
+        .title { color:var(--text); font-size:clamp(24px,4vw,38px); font-weight:800; letter-spacing:.03em; margin:0 0 5px; }
+        .edition { display:inline-block; vertical-align:middle; padding:4px 8px; border:1px solid #3a7080; border-radius:5px; color:var(--cyan); font-size:10px; letter-spacing:.12em; }
+        .subtitle { color:var(--muted); font-size:13px; }
+        .game-container { max-width:1100px; gap:16px; align-items:stretch; }
+        .left-panel,.right-panel { width:auto; min-width:0; border:1px solid var(--line); border-radius:14px; padding:clamp(14px,2vw,22px); background:linear-gradient(145deg,rgba(21,31,51,.96),rgba(12,18,32,.98)); box-shadow:0 16px 50px #0005; }
+        .left-panel { flex:1.15; } .right-panel { flex:.85; }
+        .map-display { display:flex; justify-content:center; overflow:auto; min-height:280px; border:1px solid #304767; border-radius:10px; background:radial-gradient(ellipse at center,#152238,#090f1c); color:#dceaff; font-size:clamp(13px,1.5vw,18px); line-height:1.18; padding:14px; text-shadow:0 0 9px #78caff55; }
+        .status-area { border:1px solid var(--line); border-radius:10px; background:#0c1322; gap:9px; justify-content:space-between; }
+        .status-area div { color:var(--muted); font-size:13px; } .status-area span { color:var(--text); font-weight:700; }
+        .controls { gap:8px; max-width:340px; margin:2px auto 14px; }
+        button { color:var(--text); background:linear-gradient(180deg,#1a2940,#111d31); border:1px solid #38506e; border-radius:9px; min-height:44px; font-size:16px; font-weight:650; transition:transform .12s,border-color .12s,background .12s; }
+        button:hover { background:linear-gradient(180deg,#203950,#14253a); border-color:var(--cyan); transform:translateY(-1px); }
+        button:focus-visible { outline:2px solid var(--cyan); outline-offset:2px; }
+        button:disabled { color:#53647d; border-color:#263248; }
+        .action-buttons button { color:var(--cyan); }
+        .message-area { height:300px; border:1px solid var(--line); border-radius:10px; background:#0b1220; color:#c7d7eb; line-height:1.65; }
+        .event-area { border:1px solid #3a6574; border-radius:10px; background:#101c2c; }
+        @media (max-width:760px) { body { padding:16px 12px 26px; } .game-container { flex-direction:column; } .left-panel,.right-panel { width:100%; } .map-display { min-height:240px; } .message-area { height:190px; } }
+        @media (prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none!important; scroll-behavior:auto!important; } }
+        /* Keep map rows intact and highlight the player */
+        .map-display { display:block; text-align:center; white-space:pre; }
+        .player-token { display:inline-block; color:#fff7bf; background:radial-gradient(circle,#ffb84a 0,#c25c1e 68%,#52261d 100%); border:1px solid #ffe38a; border-radius:5px; box-shadow:0 0 9px #ffc45d,0 0 18px #ff8a3d99; line-height:1.1; }
+
+        /* Larger play area and compact log */
+        .masthead { width:min(1100px,calc(100vw / 1.5 - 48px)); }
+        .game-container { zoom:1.5; width:min(1100px,calc(100vw / 1.5 - 48px)); max-width:none; gap:12px; }
+        .left-panel,.right-panel { padding:14px; border-radius:12px; }
+        .map-display { min-height:280px; font-size:18px; line-height:1.18; padding:10px; border-color:#41698e; background:radial-gradient(ellipse at 48% 40%,#1d3652,#0a1220 76%); text-shadow:0 0 8px #78caff77; }
+        .message-area { height:150px; min-height:150px; font-size:12px; line-height:1.45; padding:8px; }
+        .status-area { padding:8px; margin-bottom:10px; }
+        .controls { gap:6px; margin-bottom:10px; }
+        button { min-height:44px; }
+        @media (max-width:760px) {
+            .masthead { width:100%; }
+            .game-container { zoom:1; width:100%; gap:14px; }
+            .map-display { font-size:clamp(15px,4vw,18px); min-height:240px; }
+            .message-area { height:130px; min-height:130px; }
+        }
+        /* Side controls, map grid, and log below the play field */
+        .game-container { display:grid; grid-template-columns:minmax(0,1fr); }
+        .left-panel { display:grid; grid-template-columns:minmax(0,1fr) 190px; align-items:start; gap:12px; }
+        .play-column { min-width:0; }
+        .control-panel { min-width:0; padding:10px; border:1px solid var(--line); border-radius:10px; background:linear-gradient(160deg,#111e32,#0b1220); }
+        .control-heading { color:var(--cyan); font-size:11px; font-weight:800; letter-spacing:.16em; margin:0 0 8px; }
+        .control-hint { color:var(--muted); font-size:10px; line-height:1.45; margin-bottom:10px; }
+        .controls { grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; }
+        .action-buttons { grid-template-columns:1fr; }
+        .map-display { display:block; overflow:auto; }
+        .map-grid { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); width:max-content; min-width:100%; justify-content:center; margin:auto; }
+        .map-cell { display:grid; place-items:center; width:1.35em; height:1.35em; font-size:1em; line-height:1; user-select:none; }
+        .map-cell.player-token { width:1.25em; height:1.25em; margin:.05em; }
+        .right-panel { width:100%; }
+        .message-area { height:125px; min-height:125px; }
+        @media (max-width:760px) {
+            .left-panel { grid-template-columns:minmax(0,1fr); }
+            .control-panel { display:grid; grid-template-columns:1fr 1fr; align-items:start; gap:8px 12px; }
+            .control-heading,.control-hint { grid-column:1 / -1; margin-bottom:0; }
+            .controls { grid-column:1; grid-row:3 / span 2; margin:0; }
+            .action-buttons { grid-column:2; grid-row:3 / span 2; align-self:center; }
+            .map-grid { min-width:0; width:100%; }
+            .map-cell { width:1.2em; height:1.2em; }
+        }
+        /* Compact 10 by 15 playfield */
+        .masthead { width:min(1100px,calc(100vw / 1.35 - 48px)); }
+        .game-container { zoom:1.35; width:min(1100px,calc(100vw / 1.35 - 48px)); }
+        .left-panel { align-items:stretch; }
+        .control-panel { height:100%; display:flex; flex-direction:column; }
+        .control-panel .controls { margin-top:auto; }
+        .control-panel .action-buttons { margin-top:10px; }
+        .map-display { min-height:0; padding:10px; }
+        .map-grid { grid-template-columns:repeat(10,minmax(0,1fr)); }
+        .message-area { height:38px; min-height:38px; padding:6px 8px; overflow-y:auto; overflow-x:hidden; white-space:pre-wrap; }
+        @media (max-width:760px) {
+            .masthead { width:100%; }
+            .game-container { zoom:1; width:100%; }
+            .control-panel { height:auto; }
+            .control-panel .controls { margin-top:0; }
+            .message-area { height:38px; min-height:38px; }
+        }
+        /* Tight tile packing */
+        .map-grid { width:max-content; min-width:0; grid-template-columns:repeat(10,1em); grid-auto-rows:1em; gap:0; }
+        .map-cell { width:1em; height:1em; }
+        .map-cell.player-token { width:1em; height:1em; margin:0; }
+        @media (max-width:760px) {
+            .map-grid { width:max-content; min-width:0; }
+            .map-cell,.map-cell.player-token { width:1em; height:1em; margin:0; }
+        }
+        /* Tighter spacing and battle commands in the side panel */
+        body { padding:18px; }
+        .masthead { margin-bottom:12px; }
+        .game-container { gap:8px; }
+        .left-panel,.right-panel { padding:8px; }
+        .left-panel { gap:8px; }
+        .play-column { display:flex; flex-direction:column; gap:6px; }
+        .map-display { padding:4px; }
+        .status-area { padding:5px; gap:5px 10px; margin-bottom:0; }
+        .status-area div { font-size:11px; }
+        .control-panel { padding:8px; overflow:auto; }
+        .control-heading { margin-bottom:4px; }
+        .control-hint { margin-bottom:6px; font-size:9px; }
+        .controls { gap:4px; margin-bottom:6px; }
+        .control-panel .controls { margin-top:0; }
+        .controls button { min-height:30px; padding:3px; font-size:14px; border-radius:6px; }
+        .action-buttons { gap:4px; }
+        .action-buttons button { min-height:32px; padding:4px 6px; font-size:12px; }
+        .event-area { margin-top:6px; padding:6px; border-radius:7px; }
+        .event-text { min-height:0; margin-bottom:5px; font-size:11px; line-height:1.3; }
+        .event-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
+        .event-options button { width:100%; min-height:30px; margin:0; padding:4px; font-size:11px; }
+        .right-panel { padding:6px 8px; }
+        .right-panel .control-heading { margin:0 0 3px; }
+        .message-area { height:34px; min-height:34px; padding:5px 7px; font-size:11px; }
+        @media (max-width:760px) {
+            body { padding:12px; }
+            .left-panel,.right-panel { padding:8px; }
+            .play-column { gap:6px; }
+            .control-panel { overflow:visible; }
+            .event-area { grid-column:1 / -1; }
+            .message-area { height:34px; min-height:34px; }
+        }
+        .archive-links { display:flex; justify-content:center; flex-wrap:wrap; gap:8px; padding:4px 0 2px; }
+        .archive-links a { color:var(--cyan); text-decoration:none; border:1px solid var(--line); border-radius:7px; padding:6px 10px; background:#0c1322; font-size:11px; }
+        .archive-links a:hover { border-color:var(--cyan); background:#14253a; }
+    </style>
+</head>
+<body>
+    <header class="masthead"><div class="eyebrow">NIGHT SHIFT · DUNGEON SYSTEM 2027</div><div class="title">シンプル迷宮RPG <span class="edition">NEON EDITION</span></div><div class="subtitle">未知の階層をスキャンし、最深部のドラゴンを撃破せよ。</div></header>
+
+    <div class="game-container">
+        <div class="left-panel">
+            <div class="play-column">
+                <div class="map-display" id="mapDisplay" aria-label="迷宮マップ"></div>
+                <div class="status-area">
+                    <div>HP: <span id="hp">20</span>/<span id="maxHp">20</span></div>
+                    <div>攻撃力: <span id="attack">5</span></div>
+                    <div>防御力: <span id="defense">2</span></div>
+                    <div>経験値: <span id="exp">0</span></div>
+                    <div>階層: <span id="floor">1</span>F</div>
+                    <div>アイテム: <span id="itemCount">2</span>個</div>
+                </div>
+            </div>
+            <aside class="control-panel" aria-label="操作パネル">
+                <div class="control-heading">CONTROL</div>
+                <div class="control-hint">ボタンまたはマップをクリックして移動</div>
+                <div class="controls">
+                    <button id="btnNW" aria-label="左上へ">↖</button>
+                    <button id="btnN" aria-label="上へ">↑</button>
+                    <button id="btnNE" aria-label="右上へ">↗</button>
+                    <button id="btnW" aria-label="左へ">←</button>
+                    <button id="btnWait" aria-label="待機">・</button>
+                    <button id="btnE" aria-label="右へ">→</button>
+                    <button id="btnSW" aria-label="左下へ">↙</button>
+                    <button id="btnS" aria-label="下へ">↓</button>
+                    <button id="btnSE" aria-label="右下へ">↘</button>
+                </div>
+                <div class="action-buttons">
+                    <button id="btnSearch">調べる</button>
+                    <button id="btnItem">アイテム</button>
+                </div>
+                <div id="eventArea" class="event-area hidden">
+                    <div id="eventText" class="event-text"></div>
+                    <div id="eventOptions" class="event-options"></div>
+                </div>
+            </aside>
+        </div>
+        <div class="right-panel">
+            <div class="control-heading">探索ログ</div>
+            <div class="message-area" id="messageArea">迷宮に入りました。探索を始めましょう。</div>
+
+        </div>
+        <nav class="archive-links" aria-label="同梱資料">
+            <button type="button" id="bgmBtn">♪ BGM ON</button>
+            <button type="button" id="manualBtn">📘 遊び方説明書</button>
+            <button type="button" id="novelBtn">📖 迷宮短編小説</button>
+        </nav>
+        <section id="manualPanel" class="hidden" style="grid-column:1/-1;border:1px solid var(--line);border-radius:10px;padding:16px 20px;background:#0c1322;line-height:1.8;white-space:pre-wrap;font-size:14px;">シンプル迷宮RPG 2027 EDITION
+遊び方と、迷宮へ向かう前に
+
+■ はじめに
+夜の底に、古い入口がひとつ口を開けています。地図はなく、頼りになるのは足元の灯りと、あなたの決断だけ。シンプル迷宮RPGは、横10マス・縦15マスの迷宮を一歩ずつ進み、五層の奥に待つドラゴンを目指す探索RPGです。
+
+一度の冒険が終わっても、迷宮は何度でも姿を変えます。見慣れた石壁にさえ、次は別の意味が宿るかもしれません。焦らず、歩き、調べ、危険を見きわめてください。
+
+■ 画面の見方
+マップには、今見えている通路や壁、敵、宝箱、階段が表示されます。主人公は金色の光をまとった姿で示されます。霧のマスはまだ確かめていない場所です。視界は限られていますが、主人公が動けば周囲の景色が少しずつ明らかになります。
+
+画面下のステータスには、HP、攻撃力、防御力、経験値、階層、アイテム数が表示されます。HPが尽きると冒険はそこで途切れるため、敵の攻撃を受けたら残量を確かめましょう。
+
+■ 操作
+・方向ボタンで上下左右、斜めに移動します。
+・マップの行きたい方向をクリックすると、その方向へ一歩進みます。遠くをクリックしても一度に移動するのは一歩です。
+・中央の「・」は待機です。
+・「調べる」は周囲を探します。何も見つからないこともありますが、薬や敵に出会うことがあります。
+・「アイテム」は所持品を確認して使います。回復薬はHPを戻し、力の品は攻撃や防御を高めます。
+
+■ 戦闘
+敵と出会うと、操作パネルに戦闘コマンドが現れます。「攻撃する」で一撃を与え、「アイテム」で回復や強化を選びます。通常の敵からは「逃げる」こともできますが、必ず成功するわけではありません。逃走に失敗すると敵の反撃を受けます。
+
+攻撃のあとも敵が立っていれば、敵のターンが来ます。攻撃力と防御力の差が、受けるダメージを左右します。HPが危険なときは、勝てるかどうかだけでなく、帰り道を残せるかも考えてください。
+
+■ 探索のヒント
+階段を下れば深い階層へ、上れば前の階層へ戻れます。宝箱から得た薬や能力上昇アイテムは、次の戦いを支える小さな希望です。敵を倒して経験を重ねると能力が伸び、HPも回復します。ドラゴンが待つ五階へ向かう前に、できる範囲で力を蓄えておきましょう。
+
+■ 迷宮の奥へ
+迷宮には、勝つための近道も、必ず生きて帰る方法も用意されていません。あるのは、あなたが選んだ一歩と、その先で出会うものだけです。小さな灯りを消さずに、どうか最深部までたどり着いてください。
+
+本作はブラウザだけで遊べます。インストールやネット接続は不要です。探索・戦闘・ボス戦でBGMが切り替わります（画面下のボタンでON/OFFできます）。
+</section>
+        <section id="novelPanel" class="hidden" style="grid-column:1/-1;border:1px solid var(--line);border-radius:10px;padding:16px 20px;background:#0c1322;line-height:1.9;white-space:pre-wrap;font-size:14px;">灯りの残る場所
+
+一階の石床は、雨に濡れた駅のホームによく似ていた。
+
+旅人のユナは、手の中の小さなランタンを持ち直す。火は頼りなく揺れている。風など吹いていないのに、炎はときおり、誰かに呼ばれたように傾いた。
+
+「待っていて」
+
+そう言ったのは、妹のミオだった。三年前の冬、町を出る朝のことだ。父の薬を買いに行くだけだと笑って、ミオは雪の道を歩いていった。戻ってきたのは、彼女の赤い手袋だけだった。町の古い人たちは、迷宮が人をさらうのだと言った。ユナはそれを信じたかった。信じれば、探しに行く理由ができるからだ。
+
+迷宮の入口で、ユナは妹の名前を呼んだ。返事の代わりに、遠くで水滴が落ちた。
+
+壁の向こうには、誰かの暮らしの名残があった。欠けた茶碗、錆びた鍵、子どもの背丈に刻まれた線。ユナはその一つ一つに手を触れた。知らない人の記憶なのに、指先から胸の奥へ、細い糸が結ばれていくようだった。
+
+二階でコウモリに襲われた。爪が肩を裂き、熱い血が服の内側を濡らした。ユナは薬を飲み、瓶の底に残った苦みを舌で受け止める。ミオなら「顔が怖いよ」と笑っただろう。思い出した声は、壁にぶつかって、少しだけ遠くなった。
+
+三階の宝箱には、銀の鈴が入っていた。蓋を開けた途端、鈴がひとりでに鳴る。
+
+ユナは膝をついた。ミオが幼いころ、眠れない夜に枕元で鳴らしていた鈴だった。どうしてここにあるのか。どうして今まで、これほど近くにあった気配に気づけなかったのか。涙は、乾きかけた血の跡をゆっくりほどいていった。
+
+鈴の音を追って、四階へ降りる。そこは、雪の降る町の広場に似ていた。見えない屋根から白いものが舞い、石畳の端に小さな灯りが並んでいる。その一つの前に、ミオが立っていた。
+
+あの日と同じ赤い手袋。少しも大きくならない背丈。
+
+「遅かったね」
+
+声は責めていなかった。それが、ユナにはいちばんつらかった。
+
+「ごめん。見つけられなくて」
+
+「ううん。お姉ちゃんが来るの、ずっと待ってた」
+
+ユナは手を伸ばした。けれど、触れたのは冷たい霧だった。ミオの姿は、ランタンの光に揺れて、そこにいるのに、もうここにはいなかった。
+
+「帰ろう。お父さんも待ってる」
+
+「お父さんは、もう大丈夫」
+
+ミオは微笑んだ。町へ戻った薬は、あの冬の終わりに父を救ったのだという。ユナは知らなかった。妹が薬を届けたあと、迷宮へ迷い込んだことも、ひとりで帰り道を探し続けたことも。
+
+「私、帰れなかった。でも、お姉ちゃんが来てくれたから、もう怖くない」
+
+広場の奥で、竜の咆哮が響いた。最後の階段が開く。ミオの灯りは、ユナのランタンへ移るように、小さく瞬いた。
+
+「行って。今度は、ちゃんと帰ってね」
+
+五階で待つドラゴンは、黒い鱗の隙間に、無数の灯を宿していた。ユナは剣を構える。戦うたび、手の傷が疼いた。それでも、足は止まらなかった。ひと振りごとに、鈴の音が胸の内で鳴る。最後の一撃を受け、竜は長い息を吐いて崩れた。暗闇が割れ、朝の色が差し込んだ。
+
+地上に戻ると、町には雪が降っていた。父は戸口で待っていた。白くなった髪を揺らし、ユナの肩を抱く。何も訊かず、ただ、帰ってきた娘の冷たい手を包んだ。
+
+その夜、ユナは窓辺にランタンを置いた。火は静かに揺れている。鈴の音はもう聞こえない。それでも灯りは、消えずに残った。
+
+誰かを探す旅は、見つけた瞬間に終わるとは限らない。残された人が、帰る場所へ戻るまで続いていく。
+
+
+父の手は、思ったより軽かった。昔は薪を割り、冬の戸を押さえ、二人の娘を一度に抱き上げた手だった。今は細く、節が浮き、指先に薬草の色が残っている。ユナはその手を両手で包んだ。迷宮の中で何度も探した温度が、ここには確かにあった。父は何も聞かず、彼女の額に頬を寄せる。二人の間に、言葉にならない年月が静かに降り積もった。
+
+朝、雪は止んでいた。ユナは町の坂を上り、古い井戸の前で立ち止まった。子どものころ、ミオと秘密を話した場所だ。井戸の縁には、あの日つけた小さな傷がまだ残っている。ユナはそこへ鈴を置き、手袋でそっと覆った。別れのためではない。忘れないと誓うためでもない。ただ、戻ってきたことを知らせたかった。
+
+家に帰ると、父が湯を沸かしていた。窓辺のランタンは昼の光に負けそうになりながら、それでも消えずにいた。
+ユナは胸の奥で、ミオに返事をした。遅くなってごめん、でも帰ってきたよ。窓の外で枝が揺れ、雪解け水が軒を伝った。町の灯りはひとつずつ点り、長い冬の名残を抱いたまま、夜をやわらかく照らした。
+
+ユナは小さく息を吐き、灯りに「ただいま」と告げた。
+
+
+</section>
+    </div>
+
+    <script>
+        // ゲームの状態
+        let gameState = {}; // 初期化は resetGame で行う
+
+        // 定数
+        const MAP_WIDTH = 10;
+        const MAP_HEIGHT = 15;
+        const START_HP = 20;
+        const START_ATTACK = 5;
+        const START_DEFENSE = 2;
+        const START_ITEMS = ["回復薬", "回復薬"];
+        const FINAL_FLOOR = 5; // ボスがいる階層
+        const MAX_MAP_GEN_ATTEMPTS = 50; // マップ生成試行回数上限
+
+        const TILE = {
+            WALL: '🧱',
+            FLOOR: '⬛',
+            PLAYER: '🧙',
+            ENEMY: '👹', // デフォルトアイコン（実際は敵データのものを使用）
+            ITEM: '📦',
+            STAIRS_DOWN: '🔽', // 下り階段
+            STAIRS_UP: '🔼',   // 上り階段
+            FOG: '🌫️',
+            BOSS: '🐉' // ボスのアイコン
+        };
+
+        // 敵のデータ
+        const ENEMIES = [
+            { name: "スライム", hp: 8, attack: 3, defense: 1, exp: 2, icon: '🟢' },
+            { name: "コウモリ", hp: 6, attack: 4, defense: 0, exp: 3, icon: '🦇' },
+            { name: "ゴブリン", hp: 10, attack: 5, defense: 2, exp: 5, icon: '👺' },
+            { name: "オーク", hp: 15, attack: 6, defense: 3, exp: 8, icon: '🐗' },
+            { name: "スケルトン", hp: 12, attack: 7, defense: 2, exp: 7, icon: '💀' }
+        ];
+
+        // ボスのデータ
+        const BOSS = {
+            name: "ドラゴン",
+            hp: 50,
+            attack: 10,
+            defense: 5,
+            exp: 30,
+            icon: TILE.BOSS
+        };
+
+        // アイテムのデータ
+        const ITEMS = [
+            { name: "回復薬", effect: "hp", value: 10 },
+            { name: "攻撃力アップ", effect: "attack", value: 1 },
+            { name: "防御力アップ", effect: "defense", value: 1 },
+            { name: "【強】回復薬", effect: "hp", value: 30 }, // アイテム追加例
+            { name: "力の巻物", effect: "attack", value: 3 }, // アイテム追加例
+        ];
+
+        // DOM要素
+        const mapDisplay = document.getElementById('mapDisplay');
+        const messageArea = document.getElementById('messageArea');
+        const hpElement = document.getElementById('hp');
+        const maxHpElement = document.getElementById('maxHp');
+        const attackElement = document.getElementById('attack');
+        const defenseElement = document.getElementById('defense');
+        const expElement = document.getElementById('exp');
+        const floorElement = document.getElementById('floor');
+        const itemCountElement = document.getElementById('itemCount');
+        const eventArea = document.getElementById('eventArea');
+        const eventText = document.getElementById('eventText');
+        const eventOptions = document.getElementById('eventOptions');
+
+        // --- ゲーム初期化・リセット ---
+        function resetGame() {
+            gameState = {
+                player: {
+                    x: 1, // プレイヤーの位置
+                    y: 1,
+                    hp: START_HP,
+                    maxHp: START_HP,
+                    attack: START_ATTACK,
+                    defense: START_DEFENSE,
+                    exp: 0,
+                    items: [...START_ITEMS],
+                    killedBoss: false
+                },
+                floor: 1,
+                currentFloorData: null, // 現在の階層データ (map, visibleMap, events, stairsDownPos, stairsUpPos)
+                messages: [],
+                gameActive: true
+            };
+            addMessage("新しい冒険が始まる...");
+            initializeFloor({x: 1, y: 1}); // 最初の階層を初期化 (開始位置を指定)
+        }
+
+        // --- フロア初期化 ---
+        // 引数: playerStartPosition - このフロアでのプレイヤーの開始位置 {x, y}
+        function initializeFloor(playerStartPosition) {
+            const currentFloor = gameState.floor;
+            addMessage(`${currentFloor}階に到達した。`);
+
+            // 新しい階層を生成
+            let attempts = 0;
+            let success = false;
+            let newFloorData = null;
+
+            while (attempts < MAX_MAP_GEN_ATTEMPTS && !success) {
+                // generateNewFloorはプレイヤーの開始位置も考慮して生成する
+                newFloorData = generateNewFloor(currentFloor, playerStartPosition);
+                if (newFloorData) {
+                     success = true;
+                } else {
+                     attempts++;
+                     console.warn(`Map generation failed for floor ${currentFloor}, attempt ${attempts}. Retrying...`);
+                }
+            }
+
+            if (!success) {
+                 addMessage(`エラー: ${currentFloor}階のマップ生成に失敗しました。`);
+                 gameOver("マップ生成エラー");
+                 return;
+            }
+
+            // 生成されたデータをgameStateにセット
+            gameState.currentFloorData = newFloorData;
+
+            // プレイヤーの位置を確定（generateNewFloorが返した位置）
+            gameState.player.x = newFloorData.playerSpawnPos.x;
+            gameState.player.y = newFloorData.playerSpawnPos.y;
+
+            // 視界を更新
+            updateVisibility();
+            updateStatus();
+            renderMap();
+            showControls(); // 操作可能にする
+        }
+
+
+        // --- マップ生成 (指定された開始位置を含む新しい階層用) ---
+        // 引数: floorNumber - 生成する階層番号
+        // 引数: requestedStartPosition - プレイヤーの開始位置（通常は階段の座標）{x, y}
+        // 戻り値: { map, visibleMap, events, stairsDownPos, stairsUpPos, playerSpawnPos } または null
+        function generateNewFloor(floorNumber, requestedStartPosition) {
+            let newMap = [];
+            let newVisibleMap = [];
+            let newEvents = {};
+            let stairsDownPos = null; // この階の下り階段の位置
+            let stairsUpPos = null;   // この階の上り階段の位置
+            let playerSpawnPos = requestedStartPosition || { x: 1, y: 1 }; // プレイヤーの開始位置
+
+            // 上り階段の位置設定: 1階以外で開始位置が指定されている場合、それが上り階段の位置
+            if (floorNumber > 1 && requestedStartPosition) {
+                stairsUpPos = { ...requestedStartPosition };
+            }
+
+            let mapGenerated = false;
+            let generationAttempts = 0;
+
+            while (!mapGenerated && generationAttempts < 10) { // マップ生成ループ
+                 newMap = [];
+                 newVisibleMap = [];
+                 newEvents = {};
+                 stairsDownPos = null; // 試行ごとにリセット
+
+                 // 1. 基本マップ生成 (壁と床)
+                 for (let y = 0; y < MAP_HEIGHT; y++) {
+                     newMap[y] = [];
+                     newVisibleMap[y] = [];
+                     for (let x = 0; x < MAP_WIDTH; x++) {
+                         newVisibleMap[y][x] = false; // 最初は見えない
+                         if (x === 0 || x === MAP_WIDTH - 1 || y === 0 || y === MAP_HEIGHT - 1) {
+                             newMap[y][x] = TILE.WALL;
+                         } else if (Math.random() < 0.35) { // 壁生成率
+                             newMap[y][x] = TILE.WALL;
+                         } else {
+                             newMap[y][x] = TILE.FLOOR;
+                         }
+                     }
+                 }
+
+                 // 2. 開始地点（プレイヤー出現位置）を必ず床にする
+                 if (playerSpawnPos.y >= 0 && playerSpawnPos.y < MAP_HEIGHT && playerSpawnPos.x >= 0 && playerSpawnPos.x < MAP_WIDTH) {
+                    newMap[playerSpawnPos.y][playerSpawnPos.x] = TILE.FLOOR;
+                 } else {
+                     console.error("Invalid playerSpawnPos:", playerSpawnPos);
+                     playerSpawnPos = {x: 1, y: 1}; // フォールバック
+                     newMap[1][1] = TILE.FLOOR;
+                 }
+
+                 // 3. 下り階段を配置 (ボス階層以外)
+                 if (floorNumber < FINAL_FLOOR) {
+                     // playerSpawnPos (上り階段の位置でもある) とは異なる場所に配置
+                     stairsDownPos = placeRandomEntity(newMap, newEvents, 'stairs_down', playerSpawnPos, null, null); // 他の階段位置は考慮不要
+                     if (!stairsDownPos) {
+                          generationAttempts++;
+                          console.warn("Failed to place stairs_down. Retrying map generation...");
+                          continue; // 階段配置失敗ならマップ生成からやり直し
+                     }
+                 }
+
+                 // 4. 経路保証チェック (開始位置から下り階段へ)
+                 let pathExists = true; // デフォルトはOK（下り階段がない場合など）
+                 if (stairsDownPos) {
+                     pathExists = isPathExists(newMap, playerSpawnPos, stairsDownPos);
+                     if (!pathExists) {
+                         generationAttempts++;
+                         console.warn(`Path not found between start(${playerSpawnPos.x},${playerSpawnPos.y}) and stairs_down(${stairsDownPos.x},${stairsDownPos.y}). Retrying map generation... (Attempt ${generationAttempts})`);
+                         continue; // 経路がなければマップ生成やり直し
+                     }
+                 }
+
+                 // 5. 階段タイルをマップに配置 (経路確保後)
+                 if (stairsUpPos) {
+                     newMap[stairsUpPos.y][stairsUpPos.x] = TILE.STAIRS_UP;
+                 }
+                 if (stairsDownPos) {
+                     newMap[stairsDownPos.y][stairsDownPos.x] = TILE.STAIRS_DOWN;
+                 }
+
+                 // 6. 敵とアイテムを配置
+                 const excludePositions = [playerSpawnPos, stairsDownPos, stairsUpPos].filter(p => p); // 配置除外リスト
+                 if (floorNumber === FINAL_FLOOR) {
+                     // ボスを配置
+                     const bossPos = placeRandomEntity(newMap, newEvents, 'boss', ...excludePositions);
+                     if (bossPos) {
+                         const key = `${bossPos.x},${bossPos.y}`;
+                         newEvents[key] = { type: 'boss', data: { ...BOSS, hp: BOSS.hp } };
+                         newMap[bossPos.y][bossPos.x] = BOSS.icon;
+                     } else {
+                          console.warn("Failed to place boss."); // 配置失敗しても続行する？
+                     }
+                 } else {
+                     // 通常の敵
+                     const numEnemies = Math.floor(Math.random() * 4) + 2 + floorNumber; // 少し増やす
+                     for (let i = 0; i < numEnemies; i++) {
+                         placeRandomEntity(newMap, newEvents, 'enemy', ...excludePositions);
+                     }
+                     // アイテム (宝箱)
+                     const numItems = Math.floor(Math.random() * 3) + 2; // 少し増やす
+                     for (let i = 0; i < numItems; i++) {
+                         placeRandomEntity(newMap, newEvents, 'item', ...excludePositions);
+                     }
+                 }
+
+                 mapGenerated = true; // ここまで到達すれば生成成功
+
+            } // end while map generation attempts
+
+             if (!mapGenerated) {
+                  console.error(`Failed to generate a valid map for floor ${floorNumber} after multiple attempts.`);
+                  return null; // マップ生成失敗
+             }
+
+             // 生成されたデータを返す
+             return {
+                 map: newMap,
+                 visibleMap: newVisibleMap,
+                 events: newEvents,
+                 stairsDownPos: stairsDownPos,
+                 stairsUpPos: stairsUpPos,
+                 playerSpawnPos: playerSpawnPos // 実際にプレイヤーが配置されるべき位置
+             };
+        }
+
+
+        // ランダムな場所にエンティティを配置 (除外座標を可変長引数で受け取る)
+        // 引数: mapGrid, eventsObj, type, ...excludePositions ({x, y} のオブジェクト配列)
+        // 戻り値: 配置した位置 {x, y} または null
+        function placeRandomEntity(mapGrid, eventsObj, type, ...excludePositions) {
+            let placed = false;
+            let attempts = 0;
+            let placedX = -1, placedY = -1;
+
+            while (!placed && attempts < 200) { // 試行回数を増やす
+                const x = Math.floor(Math.random() * (MAP_WIDTH - 2)) + 1;
+                const y = Math.floor(Math.random() * (MAP_HEIGHT - 2)) + 1;
+                const posKey = `${x},${y}`;
+
+                // 配置不可条件: 壁、既存イベント、除外座標リストに含まれるか
+                let isExcluded = false;
+                for (const excludePos of excludePositions) {
+                    if (excludePos && x === excludePos.x && y === excludePos.y) {
+                        isExcluded = true;
+                        break;
+                    }
+                }
+
+                if (mapGrid[y][x] === TILE.FLOOR && !eventsObj[posKey] && !isExcluded) {
+                    // 配置処理
+                    if (type === 'enemy') {
+                        const enemyTemplate = ENEMIES[Math.floor(Math.random() * ENEMIES.length)];
+                        eventsObj[posKey] = { type: 'enemy', data: { ...enemyTemplate, hp: enemyTemplate.hp } };
+                        mapGrid[y][x] = enemyTemplate.icon;
+                    } else if (type === 'item') {
+                        const itemTemplate = ITEMS[Math.floor(Math.random() * ITEMS.length)];
+                        eventsObj[posKey] = { type: 'item', data: { ...itemTemplate } };
+                        mapGrid[y][x] = TILE.ITEM;
+                    } else if (type === 'stairs_down') {
+                        // 階段はイベントには追加しない。マップタイルは呼び出し元で設定。
+                    } else if (type === 'boss') {
+                        // ボスデータは呼び出し元でイベントに追加。マップタイルも呼び出し元で設定。
+                    }
+                    placedX = x;
+                    placedY = y;
+                    placed = true;
+                }
+                attempts++;
+            }
+            if (placed) {
+                 return { x: placedX, y: placedY };
+            } else {
+                 console.warn(`Could not place entity of type: ${type}`);
+                 return null;
+            }
+        }
+
+        // --- 経路探索 (BFS) ---
+        // (変更なし)
+        function isPathExists(mapGrid, startPos, endPos) {
+            const queue = [startPos];
+            const visited = new Set();
+            visited.add(`${startPos.x},${startPos.y}`);
+            const directions = [ {dx: 0, dy: -1}, {dx: 0, dy: 1}, {dx: -1, dy: 0}, {dx: 1, dy: 0}, {dx: -1, dy: -1}, {dx: 1, dy: -1}, {dx: -1, dy: 1}, {dx: 1, dy: 1} ];
+
+            while (queue.length > 0) {
+                const currentPos = queue.shift();
+                if (currentPos.x === endPos.x && currentPos.y === endPos.y) return true;
+
+                for (const dir of directions) {
+                    const nextX = currentPos.x + dir.dx;
+                    const nextY = currentPos.y + dir.dy;
+                    const nextKey = `${nextX},${nextY}`;
+
+                    if (nextX > 0 && nextX < MAP_WIDTH - 1 && nextY > 0 && nextY < MAP_HEIGHT - 1 &&
+                        mapGrid[nextY]?.[nextX] !== TILE.WALL && !visited.has(nextKey))
+                    {
+                        visited.add(nextKey);
+                        queue.push({ x: nextX, y: nextY });
+                    }
+                }
+            }
+            return false;
+        }
+
+
+        // --- 描画関連 ---
+        function renderMap() {
+            if (!gameState.gameActive || !gameState.currentFloorData) return;
+            const { map, visibleMap } = gameState.currentFloorData;
+            let cells = '';
+            for (let y = 0; y < MAP_HEIGHT; y++) {
+                for (let x = 0; x < MAP_WIDTH; x++) {
+                    const isPlayer = x === gameState.player.x && y === gameState.player.y;
+                    const tile = isPlayer ? TILE.PLAYER : (visibleMap[y]?.[x] ? (map[y]?.[x] || TILE.FOG) : TILE.FOG);
+                    cells += `<span class="map-cell${isPlayer ? ' player-token' : ''}" data-x="${x}" data-y="${y}"${isPlayer ? ' aria-label="主人公"' : ''}>${tile}</span>`;
+                }
+            }
+            mapDisplay.innerHTML = `<div class="map-grid">${cells}</div>`;
+        }
+
+        function updateVisibility() {
+             // gameState.currentFloorData を参照するように修正
+             if (!gameState.gameActive || !gameState.currentFloorData) return;
+             const visibleMap = gameState.currentFloorData.visibleMap;
+             const visibilityRange = 2;
+
+             for (let y = Math.max(0, gameState.player.y - visibilityRange); y <= Math.min(MAP_HEIGHT - 1, gameState.player.y + visibilityRange); y++) {
+                 for (let x = Math.max(0, gameState.player.x - visibilityRange); x <= Math.min(MAP_WIDTH - 1, gameState.player.x + visibilityRange); x++) {
+                     if (Math.sqrt(Math.pow(x - gameState.player.x, 2) + Math.pow(y - gameState.player.y, 2)) <= visibilityRange + 0.5) {
+                         if(visibleMap[y]) visibleMap[y][x] = true;
+                     }
+                 }
+             }
+        }
+
+        // --- メッセージ、ステータス表示 ---
+        // (変更なし)
+        function addMessage(message) {
+            gameState.messages.push(message);
+            if (gameState.messages.length > 50) gameState.messages.shift();
+            messageArea.textContent = gameState.messages.join('\n');
+            messageArea.scrollTop = messageArea.scrollHeight;
+        }
+        function updateStatus() {
+            hpElement.textContent = gameState.player.hp;
+            maxHpElement.textContent = gameState.player.maxHp;
+            attackElement.textContent = gameState.player.attack;
+            defenseElement.textContent = gameState.player.defense;
+            expElement.textContent = gameState.player.exp;
+            floorElement.textContent = gameState.floor;
+            itemCountElement.textContent = gameState.player.items.length;
+        }
+
+        // --- プレイヤーアクション ---
+        function movePlayer(dx, dy) {
+             // gameState.currentFloorData を参照するように修正
+             if (!gameState.gameActive || eventArea.classList.contains('hidden') === false || !gameState.currentFloorData) {
+                 return;
+             }
+
+            const { map, events } = gameState.currentFloorData; // 分割代入
+
+            const newX = gameState.player.x + dx;
+            const newY = gameState.player.y + dy;
+
+            if (newX < 0 || newX >= MAP_WIDTH || newY < 0 || newY >= MAP_HEIGHT) return;
+
+            const targetTile = map[newY]?.[newX];
+            const targetKey = `${newX},${newY}`;
+            const event = events[targetKey];
+
+            if (targetTile === TILE.WALL) {
+                addMessage("壁があって進めません。");
+                return;
+            }
+
+            // 移動実行
+            gameState.player.x = newX;
+            gameState.player.y = newY;
+            updateVisibility(); // 移動後に視界更新
+
+            // イベントチェック
+            if (event) {
+                if (event.type === 'enemy') startBattle(event.data, newX, newY);
+                else if (event.type === 'boss') startBossBattle(event.data, newX, newY);
+                else if (event.type === 'item') getItem(event.data, newX, newY);
+            } else if (targetTile === TILE.STAIRS_DOWN) {
+                goDownstairs();
+            } else if (targetTile === TILE.STAIRS_UP) {
+                goUpstairs();
+            } else {
+                 if (Math.random() < 0.03) randomEvent();
+            }
+
+            // 移動後、まだゲームがアクティブなら描画とステータス更新
+            if (gameState.gameActive) {
+                renderMap();
+                updateStatus();
+            }
+        }
+
+        // --- 待機、探索 ---
+        // (変更なし)
+        function waitTurn() { if (!gameState.gameActive || !eventArea.classList.contains('hidden')) return; addMessage("少し待機した。"); renderMap(); }
+        function search() {
+            if (!gameState.gameActive || !eventArea.classList.contains('hidden')) return;
+            addMessage("周囲を調べてみた...");
+            const result = Math.random();
+            if (result < 0.25) { // アイテム発見率少しアップ
+                const itemTemplate = ITEMS[Math.floor(Math.random() * ITEMS.length)];
+                gameState.player.items.push(itemTemplate.name);
+                addMessage(`${itemTemplate.name}を見つけた！`);
+                updateStatus();
+            } else if (result < 0.40) { // 敵遭遇率少しアップ
+                const enemyTemplate = ENEMIES[Math.floor(Math.random() * ENEMIES.length)];
+                addMessage(`物音に気づかれ、${enemyTemplate.name}が現れた！`);
+                startBattle({ ...enemyTemplate, hp: enemyTemplate.hp }, -1, -1);
+            } else { addMessage("特に何も見つからなかった。"); }
+            renderMap();
+        }
+
+        // --- 戦闘関連 ---
+        // startBattle, startBossBattle: 変更なし
+        function startBattle(enemy, enemyX, enemyY) { /* ... (変更なし) ... */
+            if (!gameState.gameActive) return;
+            hideControls();
+            eventText.textContent = `${enemy.name}(HP:${enemy.hp})が現れた！`;
+            eventOptions.innerHTML = '';
+            const attackBtn = document.createElement('button'); attackBtn.textContent = '攻撃する'; attackBtn.onclick = () => battleTurn(enemy, enemyX, enemyY);
+            const itemBtn = document.createElement('button'); itemBtn.textContent = 'アイテム'; itemBtn.onclick = () => showItemsInBattle('enemy', enemy, enemyX, enemyY);
+            const runBtn = document.createElement('button'); runBtn.textContent = '逃げる';
+            runBtn.onclick = () => {
+                if (Math.random() < 0.6) { addMessage(`${enemy.name}から逃げ出した！`); eventArea.classList.add('hidden'); showControls(); renderMap(); }
+                else { addMessage("逃げられなかった！"); enemyAttack(enemy); if (gameState.player.hp > 0) { eventText.textContent += `\nどうする？`; } }
+            };
+            eventOptions.appendChild(attackBtn); eventOptions.appendChild(itemBtn); eventOptions.appendChild(runBtn);
+            eventArea.classList.remove('hidden');
+        }
+        function startBossBattle(boss, bossX, bossY) { /* ... (変更なし) ... */
+            if (!gameState.gameActive) return;
+            hideControls();
+            eventText.textContent = `迷宮の主、${boss.name}(HP:${boss.hp})が現れた！\n逃げることはできない！`;
+            eventOptions.innerHTML = '';
+            const attackBtn = document.createElement('button'); attackBtn.textContent = '攻撃する'; attackBtn.onclick = () => battleTurn(boss, bossX, bossY, true);
+            const itemBtn = document.createElement('button'); itemBtn.textContent = 'アイテム'; itemBtn.onclick = () => showItemsInBattle('boss', boss, bossX, bossY);
+            eventOptions.appendChild(attackBtn); eventOptions.appendChild(itemBtn);
+            eventArea.classList.remove('hidden');
+        }
+
+        function battleTurn(opponent, opponentX, opponentY, isBoss = false) {
+             // gameState.currentFloorData を参照するように修正
+             if (!gameState.gameActive || gameState.player.hp <= 0 || !gameState.currentFloorData) return;
+
+             const currentFloorData = gameState.currentFloorData;
+             let turnMessages = [];
+
+            // プレイヤー攻撃
+            const playerDamage = Math.max(0, gameState.player.attack - opponent.defense);
+            opponent.hp -= playerDamage;
+            turnMessages.push(`あなたは${opponent.name}に${playerDamage}ダメージ与えた！`);
+
+            // 相手の生死判定
+            if (opponent.hp <= 0) {
+                opponent.hp = 0;
+                turnMessages.push(`${opponent.name}を倒した！`);
+                turnMessages.push(`${opponent.exp}の経験値を獲得！`);
+                gameState.player.exp += opponent.exp;
+
+                // マップとイベントから削除 (現在のフロアデータから)
+                if (opponentX >= 0 && opponentY >= 0) {
+                    const key = `${opponentX},${opponentY}`;
+                    delete currentFloorData.events[key]; // イベント削除
+                    if(currentFloorData.map[opponentY]) currentFloorData.map[opponentY][opponentX] = TILE.FLOOR; // 床に戻す
+                }
+
+                if (isBoss) { gameState.player.killedBoss = true; showEnding(); return; }
+
+                levelUpCheck();
+
+                // 戦闘終了処理
+                eventText.textContent = turnMessages.join('\n');
+                const closeBtn = document.createElement('button'); closeBtn.textContent = '閉じる';
+                closeBtn.onclick = () => { eventArea.classList.add('hidden'); showControls(); updateStatus(); renderMap(); };
+                eventOptions.innerHTML = ''; eventOptions.appendChild(closeBtn);
+                updateStatus();
+                return; // 敵のターンなし
+            }
+
+            // 敵の攻撃
+            enemyAttack(opponent); // 敵の攻撃処理を呼び出す
+
+            // プレイヤーの生死判定 (enemyAttack内でgameOverが呼ばれる可能性あり)
+            if (!gameState.gameActive) return; // ゲームオーバーなら終了
+
+            // 戦闘継続メッセージ
+            turnMessages.push(`${opponent.name} HP: ${opponent.hp}`);
+            turnMessages.push(`あなた HP: ${gameState.player.hp}`);
+            eventText.textContent = turnMessages.join('\n');
+
+            // 操作ボタン再表示
+            eventOptions.innerHTML = '';
+            const attackBtn = document.createElement('button'); attackBtn.textContent = '攻撃する'; attackBtn.onclick = () => battleTurn(opponent, opponentX, opponentY, isBoss);
+            const itemBtn = document.createElement('button'); itemBtn.textContent = 'アイテム'; itemBtn.onclick = () => showItemsInBattle(isBoss ? 'boss' : 'enemy', opponent, opponentX, opponentY);
+            eventOptions.appendChild(attackBtn); eventOptions.appendChild(itemBtn);
+            if (!isBoss) {
+                const runBtn = document.createElement('button'); runBtn.textContent = '逃げる';
+                runBtn.onclick = () => {
+                    if (Math.random() < 0.6) { addMessage(`${opponent.name}から逃げ出した！`); eventArea.classList.add('hidden'); showControls(); renderMap(); }
+                    else { addMessage("逃げられなかった！"); enemyAttack(opponent); if (gameState.player.hp > 0) { eventText.textContent += `\nどうする？`; } }
+                };
+                eventOptions.appendChild(runBtn);
+            }
+            updateStatus();
+        }
+
+        function enemyAttack(opponent) {
+             // (ほぼ変更なし、メッセージ表示を addMessage に統一)
+             if (!gameState.gameActive || gameState.player.hp <= 0) return;
+             const enemyDamage = Math.max(0, opponent.attack - gameState.player.defense);
+             gameState.player.hp -= enemyDamage;
+             let message = `${opponent.name}から${enemyDamage}ダメージ受けた！`;
+             if (gameState.player.hp <= 0) {
+                 gameState.player.hp = 0;
+                 message += "\nあなたは力尽きた...";
+                 addMessage(message); // addMessage を使う
+                 gameOver();
+             } else {
+                 addMessage(message); // 通常のダメージメッセージも addMessage
+             }
+             updateStatus(); // HP更新を反映
+        }
+
+
+        // --- アイテム関連 ---
+        function getItem(item, x, y) {
+             // gameState.currentFloorData を参照するように修正
+             if (!gameState.gameActive || !gameState.currentFloorData) return;
+             const currentFloorData = gameState.currentFloorData;
+
+             addMessage(`${item.name}を拾った！`);
+             gameState.player.items.push(item.name);
+
+             // マップとイベントから削除
+             const key = `${x},${y}`;
+             delete currentFloorData.events[key];
+             if(currentFloorData.map[y]) currentFloorData.map[y][x] = TILE.FLOOR;
+
+             updateStatus();
+             eventArea.classList.add('hidden');
+             showControls();
+             renderMap();
+        }
+
+        // showItems, showItemsInBattle: (変更なし)
+        function showItems(inBattle = false, battleContext = null) { /* ... (変更なし) ... */
+            if (!gameState.gameActive) return;
+            if (gameState.player.items.length === 0) {
+                addMessage("アイテムを持っていません。");
+                if (inBattle && battleContext) {
+                    // 戦闘画面に戻す
+                    if (battleContext.type === 'enemy') startBattle(battleContext.opponent, battleContext.x, battleContext.y);
+                    else if (battleContext.type === 'boss') startBossBattle(battleContext.opponent, battleContext.x, battleContext.y);
+                    else { eventArea.classList.add('hidden'); showControls(); } // 念のため
+                }
+                return;
+            }
+            hideControls();
+            eventText.textContent = "使用するアイテムを選択してください：";
+            eventOptions.innerHTML = '';
+            const itemCounts = {}; gameState.player.items.forEach(itemName => { itemCounts[itemName] = (itemCounts[itemName] || 0) + 1; });
+            Object.keys(itemCounts).forEach(itemName => {
+                const itemBtn = document.createElement('button'); itemBtn.textContent = `${itemName} (x${itemCounts[itemName]})`;
+                itemBtn.onclick = () => { const itemIndex = gameState.player.items.findIndex(i => i === itemName); if (itemIndex > -1) useItem(itemIndex, inBattle, battleContext); };
+                eventOptions.appendChild(itemBtn);
+            });
+            const cancelBtn = document.createElement('button'); cancelBtn.textContent = 'キャンセル';
+            cancelBtn.onclick = () => {
+                eventArea.classList.add('hidden'); showControls();
+                if (inBattle && battleContext) { // 戦闘画面に戻す
+                    if (battleContext.type === 'enemy') startBattle(battleContext.opponent, battleContext.x, battleContext.y);
+                    else if (battleContext.type === 'boss') startBossBattle(battleContext.opponent, battleContext.x, battleContext.y);
+                }
+            };
+            eventOptions.appendChild(cancelBtn);
+            eventArea.classList.remove('hidden');
+        }
+        function showItemsInBattle(opponentType, opponent, opponentX, opponentY) { const battleContext = { type: opponentType, opponent, x: opponentX, y: opponentY }; showItems(true, battleContext); }
+
+        function useItem(index, inBattle = false, battleContext = null) {
+             // (変更なし、ただしenemyAttackの呼び出し後の処理に注意)
+            const itemName = gameState.player.items[index];
+            const itemTemplate = ITEMS.find(i => i.name === itemName);
+            if (!itemTemplate) return;
+
+            let effectMessage = ""; let itemUsed = false;
+            if (itemTemplate.effect === "hp") { if (gameState.player.hp < gameState.player.maxHp) { gameState.player.hp = Math.min(gameState.player.hp + itemTemplate.value, gameState.player.maxHp); effectMessage = `HPが${itemTemplate.value}回復した！`; itemUsed = true; } else { effectMessage = "HPは満タンです。"; } }
+            else if (itemTemplate.effect === "attack") { gameState.player.attack += itemTemplate.value; effectMessage = `攻撃力が${itemTemplate.value}上昇した！`; itemUsed = true; }
+            else if (itemTemplate.effect === "defense") { gameState.player.defense += itemTemplate.value; effectMessage = `防御力が${itemTemplate.value}上昇した！`; itemUsed = true; }
+
+            addMessage(`${itemName}を使用した。${effectMessage}`);
+            if (itemUsed) gameState.player.items.splice(index, 1); // 消費
+            updateStatus(); // ステータス即時反映
+
+            if (inBattle && battleContext) {
+                 if (itemUsed) {
+                     // アイテム使用成功 -> 敵ターン
+                     // ただし、敵のターン実行前にプレイヤーが生存しているかチェック
+                     if(gameState.player.hp > 0) {
+                        enemyAttack(battleContext.opponent); // 敵の攻撃実行
+                     }
+                 }
+                 // 敵ターン後、プレイヤーが生存しているか再度チェックして戦闘画面に戻る
+                 if (gameState.player.hp > 0 && gameState.gameActive) { // gameActiveもチェック
+                      if (battleContext.type === 'enemy') startBattle(battleContext.opponent, battleContext.x, battleContext.y);
+                      else if (battleContext.type === 'boss') startBossBattle(battleContext.opponent, battleContext.x, battleContext.y);
+                 } else if (gameState.gameActive === false) {
+                     // enemyAttack内でゲームオーバーになった場合
+                     eventArea.classList.add('hidden'); // イベントエリアは閉じる
+                 } else {
+                    // アイテム使用したが効果なし、戦闘画面に戻る
+                    if (battleContext.type === 'enemy') startBattle(battleContext.opponent, battleContext.x, battleContext.y);
+                    else if (battleContext.type === 'boss') startBossBattle(battleContext.opponent, battleContext.x, battleContext.y);
+                 }
+            } else {
+                 eventArea.classList.add('hidden'); showControls();
+            }
+         }
+
+
+        // --- ゲーム進行・その他 ---
+        function goDownstairs() {
+            if (!gameState.gameActive) return;
+            if (gameState.floor < FINAL_FLOOR) {
+                // 次のフロアの開始位置は、現在の下り階段の位置
+                const nextFloorStartPosition = { x: gameState.player.x, y: gameState.player.y };
+                gameState.floor++;
+                // addMessage("階段を下りる..."); // initializeFloor内でメッセージ表示される
+                hideControls(); // フロア生成中に操作できないように
+                // 少し遅延させて生成開始（メッセージ表示のため）
+                setTimeout(() => initializeFloor(nextFloorStartPosition), 50);
+            } else if (gameState.floor === FINAL_FLOOR && gameState.player.killedBoss) {
+                showEnding();
+            } else {
+                addMessage("これ以上下へ続く階段はないようだ。");
+            }
+        }
+
+        function goUpstairs() {
+            if (!gameState.gameActive) return;
+            if (gameState.floor > 1) {
+                 // 前のフロアの開始位置は、現在の上り階段の位置
+                 const previousFloorStartPosition = { x: gameState.player.x, y: gameState.player.y };
+                 gameState.floor--;
+                 // addMessage("階段を上る..."); // initializeFloor内でメッセージ表示される
+                 hideControls(); // フロア生成中に操作できないように
+                 setTimeout(() => initializeFloor(previousFloorStartPosition), 50);
+            } else {
+                 addMessage("これ以上上へ続く階段はないようだ。");
+            }
+        }
+
+
+        function levelUpCheck() {
+            // (変更なし)
+             const requiredExpBase = 10;
+             const requiredExpMultiplier = 2;
+             const levelFactor = gameState.floor + Math.floor(gameState.player.maxHp / 10); // レベル要素（仮）
+             const requiredExp = requiredExpBase + Math.pow(levelFactor, 2) * requiredExpMultiplier;
+
+             if (gameState.player.exp >= requiredExp) {
+                  gameState.player.maxHp += 5 + Math.floor(gameState.floor / 2); // 階層ボーナス少し追加
+                  gameState.player.hp = gameState.player.maxHp;
+                  gameState.player.attack += 1 + Math.floor(gameState.floor / 2);
+                  gameState.player.defense += 1 + Math.floor(gameState.floor / 3); // 防御も少しボーナス
+                  // gameState.player.exp -= requiredExp; // 持ち越す場合
+                  addMessage("レベルアップ！能力が上昇し、HPが全回復した！");
+                  updateStatus();
+                  levelUpCheck();
+             }
+        }
+
+        function randomEvent() { /* (変更なし) */ addMessage("何か気配を感じた..."); }
+        function hideControls() { /* (変更なし) */ document.querySelectorAll('.controls button, .action-buttons button').forEach(btn => btn.disabled = true); }
+        function showControls() { /* (変更なし) */ if (gameState.gameActive) { document.querySelectorAll('.controls button, .action-buttons button').forEach(btn => btn.disabled = false); } else { hideControls(); } }
+        function gameOver(reason = "力尽きた") { /* (変更なし) */
+            if (!gameState.gameActive) return;
+            gameState.gameActive = false; addMessage("GAME OVER"); hideControls();
+            eventText.textContent = `あなたは${reason}...\nGAME OVER`;
+            const restartBtn = document.createElement('button'); restartBtn.textContent = '最初からやり直す';
+            restartBtn.onclick = () => { eventArea.classList.add('hidden'); resetGame(); };
+            eventOptions.innerHTML = ''; eventOptions.appendChild(restartBtn);
+            eventArea.classList.remove('hidden');
+        }
+        function showEnding() { /* (変更なし) */
+            if (!gameState.gameActive && !gameState.player.killedBoss) return;
+            gameState.gameActive = false; hideControls();
+            eventText.innerHTML = `<p><strong>おめでとうございます！</strong></p><p>あなたは迷宮の最深部に到達し、<br>恐るべき主 ${BOSS.name} を打ち倒しました！</p><p>あなたの勇気と力は伝説となり、<br>末永く語り継がれることでしょう。</p><p>あなたの冒険は、今、終わりを告げます。</p><p><strong>GAME CLEAR!</strong></p>`;
+            const restartBtn = document.createElement('button'); restartBtn.textContent = 'もう一度冒険する';
+            restartBtn.onclick = () => { eventArea.classList.add('hidden'); resetGame(); };
+            eventOptions.innerHTML = ''; eventOptions.appendChild(restartBtn);
+            eventArea.classList.remove('hidden');
+        }
+
+
+        // --- イベントリスナー ---
+        // (変更なし)
+        document.getElementById('btnN').addEventListener('click', () => movePlayer(0, -1));
+        document.getElementById('btnS').addEventListener('click', () => movePlayer(0, 1));
+        document.getElementById('btnW').addEventListener('click', () => movePlayer(-1, 0));
+        document.getElementById('btnE').addEventListener('click', () => movePlayer(1, 0));
+        document.getElementById('btnNW').addEventListener('click', () => movePlayer(-1, -1));
+        document.getElementById('btnNE').addEventListener('click', () => movePlayer(1, -1));
+        document.getElementById('btnSW').addEventListener('click', () => movePlayer(-1, 1));
+        document.getElementById('btnSE').addEventListener('click', () => movePlayer(1, 1));
+        document.getElementById('btnWait').addEventListener('click', waitTurn);
+        document.getElementById('btnSearch').addEventListener('click', search);
+        document.getElementById('btnItem').addEventListener('click', () => showItems());
+        mapDisplay.addEventListener('click', (event) => {
+            const cell = event.target.closest('.map-cell');
+            if (!cell || !gameState.player) return;
+            const dx = Math.sign(Number(cell.dataset.x) - gameState.player.x);
+            const dy = Math.sign(Number(cell.dataset.y) - gameState.player.y);
+            if (dx || dy) movePlayer(dx, dy);
+        });
+
+
+        // --- BGM・効果音（2026-12-24追加） ---
+        let audioCtx=null,bgmOn=true,bgmMode='explore',bgmTimer=null,bgmStep=0;
+        const BGM_PATTERNS={
+          explore:{bpm:92,wave:'triangle',vol:0.035,notes:[220,0,261.63,329.63,0,261.63,196,0,220,0,246.94,293.66,0,246.94,164.81,0],bass:[110,0,0,0,98,0,0,0,110,0,0,0,82.41,0,0,0]},
+          battle:{bpm:132,wave:'square',vol:0.022,notes:[329.63,329.63,0,392,0,329.63,293.66,0,261.63,261.63,0,329.63,0,293.66,246.94,0],bass:[82.41,0,82.41,0,98,0,98,0,73.42,0,73.42,0,98,0,110,0]},
+          boss:{bpm:148,wave:'sawtooth',vol:0.018,notes:[220,220,261.63,220,311.13,0,261.63,220,207.65,207.65,246.94,207.65,293.66,0,246.94,0],bass:[55,0,55,55,0,55,65.41,0,51.91,0,51.91,51.91,0,73.42,0,0]}
+        };
+        function ensureAudio(){
+          if(!audioCtx){try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){return false;}}
+          if(audioCtx.state==='suspended')audioCtx.resume();
+          return true;
+        }
+        function playTone(freq,dur,wave,vol){
+          if(!bgmOn||!freq||!ensureAudio())return;
+          const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+          o.type=wave;o.frequency.value=freq;g.gain.value=vol;
+          g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+dur);
+          o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur);
+        }
+        function bgmTick(){
+          if(!bgmOn)return;
+          const p=BGM_PATTERNS[bgmMode],stepDur=60/p.bpm/2;
+          playTone(p.notes[bgmStep%16],stepDur*0.95,p.wave,p.vol);
+          playTone(p.bass[bgmStep%16],stepDur*1.8,'sine',p.vol*1.4);
+          bgmStep++;
+        }
+        function setBgmMode(mode){
+          bgmMode=mode;
+          if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null;}
+          if(bgmOn&&audioCtx){bgmTimer=setInterval(bgmTick,Math.round(60/BGM_PATTERNS[mode].bpm/2*1000));}
+        }
+        document.addEventListener('pointerdown',()=>{if(bgmOn&&ensureAudio()&&!bgmTimer)setBgmMode(bgmMode);},{once:false});
+        document.getElementById('bgmBtn').addEventListener('click',function(){
+          bgmOn=!bgmOn;this.textContent=bgmOn?'♪ BGM ON':'♪ BGM OFF';
+          if(bgmOn){ensureAudio();setBgmMode(bgmMode);}else if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null;}
+        });
+        document.getElementById('manualBtn').addEventListener('click',()=>document.getElementById('manualPanel').classList.toggle('hidden'));
+        document.getElementById('novelBtn').addEventListener('click',()=>document.getElementById('novelPanel').classList.toggle('hidden'));
+        const _startBattle=startBattle;startBattle=function(...a){setBgmMode('battle');playTone(392,0.15,'square',0.04);return _startBattle(...a);};
+        const _startBossBattle=startBossBattle;startBossBattle=function(...a){setBgmMode('boss');playTone(110,0.4,'sawtooth',0.05);return _startBossBattle(...a);};
+        const _battleTurn=battleTurn;battleTurn=function(...a){playTone(660,0.08,'square',0.035);const r=_battleTurn(...a);if(gameState.gameActive&&eventArea.classList.contains('hidden'))setBgmMode('explore');return r;};
+        const _movePlayer=movePlayer;movePlayer=function(...a){const r=_movePlayer(...a);playTone(440,0.05,'sine',0.02);return r;};
+        const _gameOver=gameOver;gameOver=function(...a){if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null;}playTone(196,0.5,'triangle',0.05);return _gameOver(...a);};
+        const _showEnding=showEnding;showEnding=function(...a){if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null;}[523,659,784,1046].forEach((f,i)=>setTimeout(()=>playTone(f,0.25,'triangle',0.05),i*160));return _showEnding(...a);};
+        const _resetGame=resetGame;resetGame=function(...a){const r=_resetGame(...a);setBgmMode('explore');return r;};
+        window.__RPG2027={get state(){return gameState;},get bgmMode(){return bgmMode;},movePlayer,battleTurn,resetGame};
+
+        // --- ゲーム開始 ---
+        resetGame(); // ゲームを初期化して開始
+
+    </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
