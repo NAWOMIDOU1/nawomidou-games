@@ -252,6 +252,9 @@
         .archive-links { display:flex; justify-content:center; flex-wrap:wrap; gap:8px; padding:4px 0 2px; }
         .archive-links a { color:var(--cyan); text-decoration:none; border:1px solid var(--line); border-radius:7px; padding:6px 10px; background:#0c1322; font-size:11px; }
         .archive-links a:hover { border-color:var(--cyan); background:#14253a; }
+
+        #manualPanel:not(.hidden),#novelPanel:not(.hidden){position:fixed;inset:4vh 4vw;z-index:9999;overflow-y:auto;box-shadow:0 0 40px #000;}
+        .panel-close{position:sticky;top:0;float:right;font-size:16px;padding:8px 16px;}
     </style>
 </head>
 <body>
@@ -1207,8 +1210,15 @@
           bgmOn=!bgmOn;this.textContent=bgmOn?'♪ BGM ON':'♪ BGM OFF';
           if(bgmOn){ensureAudio();setBgmMode(bgmMode);}else if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null;}
         });
-        document.getElementById('manualBtn').addEventListener('click',()=>document.getElementById('manualPanel').classList.toggle('hidden'));
-        document.getElementById('novelBtn').addEventListener('click',()=>document.getElementById('novelPanel').classList.toggle('hidden'));
+        ['manualPanel','novelPanel'].forEach(id=>{
+            const panel=document.getElementById(id);
+            const closeBtn=document.createElement('button');
+            closeBtn.type='button';closeBtn.className='panel-close';closeBtn.textContent='✕ 閉じる';
+            closeBtn.addEventListener('click',()=>panel.classList.add('hidden'));
+            panel.prepend(closeBtn);
+        });
+        document.getElementById('manualBtn').addEventListener('click',()=>{document.getElementById('novelPanel').classList.add('hidden');const p=document.getElementById('manualPanel');p.classList.toggle('hidden');p.scrollTop=0;});
+        document.getElementById('novelBtn').addEventListener('click',()=>{document.getElementById('manualPanel').classList.add('hidden');const p=document.getElementById('novelPanel');p.classList.toggle('hidden');p.scrollTop=0;});
         const _startBattle=startBattle;startBattle=function(...a){setBgmMode('battle');playTone(392,0.15,'square',0.04);return _startBattle(...a);};
         const _startBossBattle=startBossBattle;startBossBattle=function(...a){setBgmMode('boss');playTone(110,0.4,'sawtooth',0.05);return _startBossBattle(...a);};
         const _battleTurn=battleTurn;battleTurn=function(...a){playTone(660,0.08,'square',0.035);const r=_battleTurn(...a);if(gameState.gameActive&&eventArea.classList.contains('hidden'))setBgmMode('explore');return r;};
